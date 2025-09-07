@@ -1,0 +1,3569 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Controle APV - ÁGUIA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .court-position {
+            transition: all 0.3s ease;
+        }
+        .court-position:hover {
+            transform: scale(1.05);
+        }
+        .active-server {
+            animation: pulse 2s infinite;
+            background: linear-gradient(45deg, #dc2626, #b91c1c) !important;
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.5);
+        }
+        .scout-selected {
+            background: linear-gradient(45deg, #eab308, #ca8a04) !important;
+            box-shadow: 0 0 20px rgba(234, 179, 8, 0.5);
+        }
+        .substituted {
+            background: linear-gradient(45deg, #10b981, #059669) !important;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .three-meter-line {
+            border-top: 2px dashed rgba(255, 255, 255, 0.6);
+        }
+        .modal-backdrop {
+            backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-900 min-h-screen p-2 md:p-4 lg:p-4 overflow-x-hidden">
+    <div class="max-w-7xl mx-auto px-1 md:px-4">
+        <!-- Cabeçalho -->
+        <div id="gameHeader" class="bg-white/10 backdrop-blur-lg rounded-2xl p-3 md:p-6 mb-3 md:mb-6 border border-white/20">
+            <h1 class="text-lg md:text-3xl font-bold text-white text-center mb-4 md:mb-6">🏐 APV - ÁGUIA - Sistema de Controle</h1>
+            
+            <!-- Botões de Cadastro -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 mb-4">
+                <button onclick="showCategoriesModal()" class="bg-purple-600 hover:bg-purple-700 text-white py-2 px-3 rounded-lg font-medium text-xs md:text-sm">
+                    📋 Categorias
+                </button>
+                <button onclick="showChampionshipsModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-3 rounded-lg font-medium text-xs md:text-sm">
+                    🏆 Campeonatos
+                </button>
+                <button onclick="showAthletesModal()" class="bg-pink-600 hover:bg-pink-700 text-white py-2 px-3 rounded-lg font-medium text-xs md:text-sm">
+                    👥 Atletas
+                </button>
+                <button onclick="showTeamSetupModal()" class="bg-cyan-600 hover:bg-cyan-700 text-white py-2 px-3 rounded-lg font-medium text-xs md:text-sm">
+                    ⚙️ Configurar Time
+                </button>
+            </div>
+
+            <!-- Seleção para o Jogo -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 md:gap-4 mb-4">
+                <div>
+                    <label class="block text-white text-xs md:text-sm font-medium mb-1">Campeonato</label>
+                    <select id="selectedChampionship" onchange="onSelectedChampionshipChange()" class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="">Selecione um campeonato</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-white text-xs md:text-sm font-medium mb-1">Categoria</label>
+                    <select id="selectedCategory" class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="">Selecione uma categoria</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-white text-xs md:text-sm font-medium mb-1">Adversário</label>
+                    <input type="text" id="opponentName" placeholder="Nome do time adversário" 
+                           class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                </div>
+            </div>
+
+
+            
+            <div class="text-center">
+                <button onclick="startGame()" class="bg-green-600 hover:bg-green-700 text-white py-2 px-4 md:px-8 rounded-lg font-medium text-sm md:text-lg">
+                    🎮 Iniciar Jogo
+                </button>
+            </div>
+        </div>
+
+        <!-- Botão para mostrar/ocultar controles (aparece após iniciar jogo) -->
+        <div id="toggleControlsButton" class="text-center mb-3 md:mb-6" style="display: none;">
+            <button onclick="toggleGameControls()" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg font-medium text-sm">
+                <span id="toggleControlsText">🔽 Ocultar Controles</span>
+            </button>
+        </div>
+
+        <!-- Status do Jogo -->
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-3 md:p-4 mb-3 md:mb-6 border border-white/20">
+            <h3 class="text-white font-bold text-center mb-3">📊 Estatísticas do Jogo</h3>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-4 text-center">
+                <div class="bg-green-600/20 p-2 md:p-3 rounded-lg">
+                    <div class="text-lg md:text-2xl font-bold text-green-400 mb-1" id="setsWon">0</div>
+                    <div class="text-white text-xs md:text-sm">Sets Ganhos</div>
+                </div>
+                <div class="bg-red-600/20 p-2 md:p-3 rounded-lg">
+                    <div class="text-lg md:text-2xl font-bold text-red-400 mb-1" id="setsLost">0</div>
+                    <div class="text-white text-xs md:text-sm">Sets Perdidos</div>
+                </div>
+                <div class="bg-red-500/20 p-2 md:p-3 rounded-lg">
+                    <div class="text-lg md:text-2xl font-bold text-red-300 mb-1" id="serveErrors">0</div>
+                    <div class="text-white text-xs md:text-sm">Erros Saque</div>
+                </div>
+                <div class="bg-green-500/20 p-2 md:p-3 rounded-lg">
+                    <div class="text-lg md:text-2xl font-bold text-green-300 mb-1" id="aces">0</div>
+                    <div class="text-white text-xs md:text-sm">ACEs</div>
+                </div>
+                <div class="bg-yellow-600/20 p-2 md:p-3 rounded-lg">
+                    <div class="text-lg md:text-2xl font-bold text-yellow-400 mb-1" id="subsUsed">0</div>
+                    <div class="text-white text-xs md:text-sm">Substituições</div>
+                </div>
+            </div>
+            
+            <!-- Set Atual -->
+            <div class="grid grid-cols-1 gap-2 md:gap-4 text-center mt-3">
+                <div class="bg-purple-600/20 p-2 md:p-3 rounded-lg">
+                    <div class="text-lg md:text-2xl font-bold text-purple-400 mb-1" id="currentSetDisplay">Set 1</div>
+                    <div class="text-white text-xs md:text-sm">Set Atual</div>
+                </div>
+            </div>
+            
+            <!-- Linha adicional com Tempos Técnicos -->
+            <div class="grid grid-cols-1 gap-2 md:gap-4 text-center mt-3">
+                <div class="bg-orange-600/20 p-2 md:p-3 rounded-lg">
+                    <div class="text-lg md:text-2xl font-bold text-orange-400 mb-1">
+                        <span id="timeoutsUsed">0</span> / <span id="maxTimeouts">2</span>
+                    </div>
+                    <div class="text-white text-xs md:text-sm">Tempos Técnicos</div>
+                </div>
+            </div>
+            
+            <!-- Cronômetro de Tempo Técnico -->
+            <div id="timeoutTimer" class="bg-orange-600/20 p-3 md:p-4 rounded-lg text-center mt-3 md:mt-4" style="display: none;">
+                <div class="text-white font-bold text-base md:text-xl mb-2">⏱️ TEMPO TÉCNICO</div>
+                <div class="text-yellow-400 font-bold text-2xl md:text-3xl mb-3" id="timerDisplay">01:00</div>
+                <button onclick="endTimeout()" class="bg-red-600 hover:bg-red-700 text-white py-1 md:py-2 px-3 md:px-4 rounded-lg text-xs md:text-sm">
+                    Encerrar Tempo
+                </button>
+            </div>
+        </div>
+
+        <!-- Layout Principal: Duas Colunas -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-6 mb-3 md:mb-6">
+            <!-- COLUNA ESQUERDA: QUADRA -->
+            <div class="space-y-3 md:space-y-4">
+                <!-- Quadra de Vôlei -->
+                <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-3 md:p-4 border border-white/20">
+                    <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">🏐 Quadra</h3>
+                    
+                    <!-- Quadra -->
+                    <div class="relative bg-orange-600 rounded-lg p-3 md:p-4 border-2 border-white" style="aspect-ratio: 1.8/1; min-height: 250px; max-height: 350px;">
+                        <!-- Rede -->
+                        <div class="absolute top-0 left-0 right-0 h-1 md:h-2 bg-white rounded-t-lg"></div>
+                        <div class="absolute top-0 left-1/2 w-8 md:w-12 h-4 md:h-6 bg-white rounded-b-lg transform -translate-x-1/2 flex items-center justify-center">
+                            <span class="text-xs font-bold text-gray-800">REDE</span>
+                        </div>
+
+                        <!-- Linha dos 3 metros -->
+                        <div class="absolute top-1/3 left-1 md:left-2 right-1 md:right-2 border-t-2 border-dashed border-white"></div>
+                        <div class="absolute top-1/3 right-1 text-white text-xs transform -translate-y-1/2">3m</div>
+
+                        <!-- Posições dos Jogadores -->
+                        <!-- Posição 4 -->
+                        <div class="absolute" style="top: 18%; left: 18%;">
+                            <div id="pos4-circle" class="w-10 md:w-14 h-10 md:h-14 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer court-position" onclick="selectPosition(4)">
+                                <div class="text-center">
+                                    <div class="text-xs text-yellow-300">4</div>
+                                    <div class="font-bold text-sm md:text-base text-white" id="pos4-number">4</div>
+                                    <div class="text-xs text-white" id="pos4-serve-icon" style="display: none;">🏐</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Posição 3 -->
+                        <div class="absolute" style="top: 18%; left: 50%; transform: translateX(-50%);">
+                            <div id="pos3-circle" class="w-10 md:w-14 h-10 md:h-14 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer court-position" onclick="selectPosition(3)">
+                                <div class="text-center">
+                                    <div class="text-xs text-yellow-300">3</div>
+                                    <div class="font-bold text-sm md:text-base text-white" id="pos3-number">3</div>
+                                    <div class="text-xs text-white" id="pos3-serve-icon" style="display: none;">🏐</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Posição 2 -->
+                        <div class="absolute" style="top: 18%; right: 18%;">
+                            <div id="pos2-circle" class="w-10 md:w-14 h-10 md:h-14 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer court-position" onclick="selectPosition(2)">
+                                <div class="text-center">
+                                    <div class="text-xs text-yellow-300">2</div>
+                                    <div class="font-bold text-sm md:text-base text-white" id="pos2-number">2</div>
+                                    <div class="text-xs text-white" id="pos2-serve-icon" style="display: none;">🏐</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Posição 5 -->
+                        <div class="absolute" style="bottom: 18%; left: 18%;">
+                            <div id="pos5-circle" class="w-10 md:w-14 h-10 md:h-14 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer court-position" onclick="selectPosition(5)">
+                                <div class="text-center">
+                                    <div class="text-xs text-yellow-300">5</div>
+                                    <div class="font-bold text-sm md:text-base text-white" id="pos5-number">5</div>
+                                    <div class="text-xs text-white" id="pos5-serve-icon" style="display: none;">🏐</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Posição 6 -->
+                        <div class="absolute" style="bottom: 18%; left: 50%; transform: translateX(-50%);">
+                            <div id="pos6-circle" class="w-10 md:w-14 h-10 md:h-14 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer court-position" onclick="selectPosition(6)">
+                                <div class="text-center">
+                                    <div class="text-xs text-yellow-300">6</div>
+                                    <div class="font-bold text-sm md:text-base text-white" id="pos6-number">6</div>
+                                    <div class="text-xs text-white" id="pos6-serve-icon" style="display: none;">🏐</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Posição 1 -->
+                        <div class="absolute" style="bottom: 18%; right: 18%;">
+                            <div id="pos1-circle" class="w-10 md:w-14 h-10 md:h-14 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer court-position" onclick="selectPosition(1)">
+                                <div class="text-center">
+                                    <div class="text-xs text-yellow-300">1</div>
+                                    <div class="font-bold text-sm md:text-base text-white" id="pos1-number">1</div>
+                                    <div class="text-xs text-white" id="pos1-serve-icon" style="display: none;">🏐</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Posição 7 - Líbero -->
+                        <div class="absolute" style="bottom: 8%; left: 50%; transform: translateX(-50%);">
+                            <div id="pos7-circle" class="w-10 md:w-14 h-10 md:h-14 bg-orange-600 rounded-full flex items-center justify-center cursor-pointer court-position" onclick="selectPosition(7)">
+                                <div class="text-center">
+                                    <div class="text-xs text-yellow-300">L</div>
+                                    <div class="font-bold text-sm md:text-base text-white" id="pos7-number">7</div>
+                                    <div class="text-xs text-white" id="pos7-serve-icon" style="display: none;">🏐</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Indicadores da Quadra -->
+                    <div class="mt-3 md:mt-4 space-y-2 md:space-y-3">
+                        <!-- Status do Saque -->
+                        <div class="text-center">
+                            <div class="inline-block bg-white/20 rounded-lg p-2 md:p-3">
+                                <span class="text-white font-medium text-xs md:text-sm">Saque: </span>
+                                <span class="text-yellow-400 font-bold text-xs md:text-sm" id="serveStatus">APV - ÁGUIA</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Controles de Saque -->
+                        <div class="grid grid-cols-2 gap-2 md:gap-3 mb-3 md:mb-4">
+                            <button onclick="registerServeError()" class="bg-red-600 hover:bg-red-700 text-white py-2 md:py-3 px-2 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                                ❌ Erro de Saque
+                            </button>
+                            <button onclick="registerAce()" class="bg-green-600 hover:bg-green-700 text-white py-2 md:py-3 px-2 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                                ⚡ ACE
+                            </button>
+                        </div>
+                        
+                        <!-- Rotação Manual -->
+                        <div class="text-center mb-3">
+                            <button onclick="rotateClockwise()" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg font-medium text-xs md:text-sm">
+                                🔄 Rotacionar Time
+                            </button>
+                        </div>
+                        
+
+                        
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUNA DIREITA: PLACAR E CONTROLES -->
+            <div class="space-y-3 md:space-y-4">
+                <!-- Placar Principal -->
+                <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20">
+                    <h3 class="text-lg md:text-2xl font-bold text-white mb-4 md:mb-6 text-center">🏐 Placar</h3>
+                    <div class="grid grid-cols-2 gap-3 md:gap-6">
+                        <div class="text-center">
+                            <div class="flex items-center justify-center gap-2 mb-2 md:mb-3">
+                                <div class="text-3xl md:text-5xl font-bold text-green-400" id="ourScore">0</div>
+                                <div class="text-2xl md:text-4xl" id="ourServeIcon" style="display: none;">🏐</div>
+                            </div>
+                            <div class="text-white text-sm md:text-lg mb-3 md:mb-4" id="ourTeamName">APV - ÁGUIA</div>
+                            <div class="space-y-1 md:space-y-2">
+                                <button onclick="addPoint('our')" class="w-full bg-green-600 hover:bg-green-700 text-white py-2 md:py-3 px-2 md:px-4 rounded-lg text-sm md:text-lg font-medium">
+                                    + Ponto
+                                </button>
+                                <button onclick="removePoint('our')" class="w-full bg-red-500 hover:bg-red-600 text-white py-1 md:py-2 px-2 md:px-4 rounded-lg text-xs md:text-sm font-medium">
+                                    - Ponto
+                                </button>
+                            </div>
+                        </div>
+                        <div class="text-center">
+                            <div class="flex items-center justify-center gap-2 mb-2 md:mb-3">
+                                <div class="text-3xl md:text-5xl font-bold text-red-400" id="opponentScore">0</div>
+                                <div class="text-2xl md:text-4xl" id="opponentServeIcon" style="display: none;">🏐</div>
+                            </div>
+                            <div class="text-white text-sm md:text-lg mb-3 md:mb-4 cursor-pointer hover:bg-white/10 rounded p-1" onclick="editOpponentName()" id="opponentTeamName" title="Clique para editar">Adversário</div>
+                            <div class="space-y-1 md:space-y-2">
+                                <button onclick="addPoint('opponent')" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 md:py-3 px-2 md:px-4 rounded-lg text-sm md:text-lg font-medium">
+                                    + Ponto
+                                </button>
+                                <button onclick="removePoint('opponent')" class="w-full bg-red-500 hover:bg-red-600 text-white py-1 md:py-2 px-2 md:px-4 rounded-lg text-xs md:text-sm font-medium">
+                                    - Ponto
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controles do Jogo -->
+                <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-3 md:p-4 border border-white/20">
+                    <h3 class="text-sm md:text-lg font-bold text-white mb-3 text-center">Controles</h3>
+                    
+                    <!-- Controles Essenciais -->
+                    <div class="grid grid-cols-3 gap-2 mb-3">
+                        <button onclick="useTimeout()" title="Tempo Técnico" class="bg-orange-600 hover:bg-orange-700 text-white py-2 md:py-3 px-1 rounded-lg font-medium flex items-center justify-center">
+                            <span class="text-lg md:text-xl">⏱️</span>
+                        </button>
+                        <button onclick="showSubstitutionModal()" title="Substituição" class="bg-yellow-600 hover:bg-yellow-700 text-white py-2 md:py-3 px-1 rounded-lg font-medium flex items-center justify-center">
+                            <span class="text-lg md:text-xl">🔄</span>
+                        </button>
+                        <button onclick="endSet()" title="Encerrar Set" class="bg-gray-600 hover:bg-gray-700 text-white py-2 md:py-3 px-1 rounded-lg font-medium flex items-center justify-center">
+                            <span class="text-lg md:text-xl">🏁</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Controle de Jogo -->
+                    <div class="text-center">
+                        <button onclick="resetGame()" class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded-lg font-medium text-xs md:text-sm w-full">
+                            🔄 Reiniciar Jogo
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Substituição -->
+    <div id="substitutionModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-md w-full mx-2 md:mx-4">
+            <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">Fazer Substituição</h3>
+            
+            <div class="space-y-3 md:space-y-4">
+                <div>
+                    <label class="block text-white text-xs md:text-sm font-medium mb-1 md:mb-2">Jogador que Sai (Posição)</label>
+                    <select id="playerOut" class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="">Selecione a posição</option>
+                        <option value="1">Posição 1 - Jogador #1</option>
+                        <option value="2">Posição 2 - Jogador #2</option>
+                        <option value="3">Posição 3 - Jogador #3</option>
+                        <option value="4">Posição 4 - Jogador #4</option>
+                        <option value="5">Posição 5 - Jogador #5</option>
+                        <option value="6">Posição 6 - Jogador #6</option>
+                        <option value="7">Posição 7 - Líbero #7</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-white text-xs md:text-sm font-medium mb-1 md:mb-2">Jogador que Entra</label>
+                    <select id="playerInSelect" class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="">Selecione uma atleta</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex gap-2 md:gap-3 mt-4 md:mt-6">
+                <button onclick="confirmSubstitution()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 px-3 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                    Confirmar
+                </button>
+                <button onclick="closeSubstitutionModal()" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-2 px-3 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Categorias -->
+    <div id="categoriesModal" class="fixed inset-0 bg-black/50 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-2xl w-full mx-2 md:mx-4 max-h-[80vh] overflow-y-auto">
+            <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">📋 Gerenciar Categorias</h3>
+            
+            <div class="mb-4">
+                <div class="flex gap-2">
+                    <input type="text" id="newCategoryName" placeholder="Nome da categoria (ex: Sub-16 Feminino)" 
+                           class="flex-1 px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                    <button onclick="addCategory()" class="bg-green-600 hover:bg-green-700 text-white py-1 md:py-2 px-3 md:px-4 rounded-lg text-xs md:text-sm">
+                        Adicionar
+                    </button>
+                </div>
+            </div>
+
+            <div id="categoriesList" class="space-y-2 mb-4 max-h-60 overflow-y-auto">
+                <!-- Lista de categorias será preenchida aqui -->
+            </div>
+
+            <div class="text-center">
+                <button onclick="closeCategoriesModal()" class="bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg text-xs md:text-sm">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Campeonatos -->
+    <div id="championshipsModal" class="fixed inset-0 bg-black/50 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-4xl w-full mx-2 md:mx-4 max-h-[80vh] overflow-y-auto">
+            <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">🏆 Gerenciar Campeonatos</h3>
+            
+            <div class="mb-4 space-y-2">
+                <input type="text" id="newChampionshipName" placeholder="Nome do campeonato (ex: Campeonato Paulista 2024)" 
+                       class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                <input type="text" id="newChampionshipDescription" placeholder="Descrição (opcional)" 
+                       class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <input type="text" id="newChampionshipLocation" placeholder="Local padrão (opcional)" 
+                           class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                    <select id="newChampionshipSets" class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="3">Melhor de 3 sets</option>
+                        <option value="5">Melhor de 5 sets</option>
+                    </select>
+                    <input type="number" id="newChampionshipSubs" placeholder="Substituições" value="6" min="1" max="12" 
+                           class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                </div>
+                <div class="text-center">
+                    <button onclick="addChampionship()" class="bg-green-600 hover:bg-green-700 text-white py-1 md:py-2 px-3 md:px-4 rounded-lg text-xs md:text-sm">
+                        Criar Campeonato
+                    </button>
+                </div>
+            </div>
+
+            <div id="championshipsList" class="space-y-3 mb-4 max-h-96 overflow-y-auto">
+                <!-- Lista de campeonatos será preenchida aqui -->
+            </div>
+
+            <div class="text-center">
+                <button onclick="closeChampionshipsModal()" class="bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg text-xs md:text-sm">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Atletas -->
+    <div id="athletesModal" class="fixed inset-0 bg-black/50 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-4xl w-full mx-2 md:mx-4 max-h-[80vh] overflow-y-auto">
+            <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">👥 Gerenciar Atletas</h3>
+            
+            <!-- Seleção de Campeonato e Categoria -->
+            <div class="mb-4 space-y-2">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <select id="athleteChampionship" onchange="onAthleteChampionshipChange()" class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="">Selecione um campeonato</option>
+                    </select>
+                    <select id="athleteCategory" class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="">Selecione uma categoria</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Cadastro Individual -->
+            <div class="mb-4 bg-white/5 p-3 rounded-lg">
+                <h4 class="text-white font-bold mb-2">📝 Cadastro Individual</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <input type="text" id="newAthleteName" placeholder="Nome da atleta" 
+                           class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                    <select id="athletePosition" class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="">Posição (opcional)</option>
+                        <option value="Ponteira">Ponteira</option>
+                        <option value="Oposta">Oposta</option>
+                        <option value="Central">Central</option>
+                        <option value="Levantadora">Levantadora</option>
+                        <option value="Líbero">Líbero</option>
+                    </select>
+                    <button onclick="addAthlete()" class="bg-green-600 hover:bg-green-700 text-white py-1 md:py-2 px-3 md:px-4 rounded-lg text-xs md:text-sm">
+                        Cadastrar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cadastro em Bloco -->
+            <div class="mb-4 bg-white/5 p-3 rounded-lg">
+                <h4 class="text-white font-bold mb-2">📋 Cadastro em Bloco - Cole todas as atletas aqui</h4>
+                <div class="mb-3">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
+                        <select id="bulkAthletePosition" class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                            <option value="">Posição para todas (opcional)</option>
+                            <option value="Ponteira">Ponteira</option>
+                            <option value="Oposta">Oposta</option>
+                            <option value="Central">Central</option>
+                            <option value="Levantadora">Levantadora</option>
+                            <option value="Líbero">Líbero</option>
+                        </select>
+                        <div class="text-white/70 text-xs flex items-center">
+                            💡 Digite um nome por linha
+                        </div>
+                    </div>
+                    <textarea id="bulkAthleteNames" placeholder="Cole aqui todos os nomes das atletas, um por linha:&#10;&#10;Maria Silva&#10;Ana Santos&#10;Carla Oliveira&#10;Fernanda Costa&#10;Juliana Pereira&#10;..." 
+                              class="w-full px-3 py-3 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-sm h-32 resize-none"></textarea>
+                    <div class="flex gap-2 mt-2">
+                        <button onclick="addBulkAthletes()" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg text-sm">
+                            📝 Cadastrar Todas
+                        </button>
+                        <button onclick="clearBulkText()" class="bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg text-sm">
+                            🗑️ Limpar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cadastro Rápido com 24 Espaços -->
+            <div class="mb-4 bg-white/5 p-3 rounded-lg">
+                <h4 class="text-white font-bold mb-2">⚡ Cadastro Rápido - 24 Atletas</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mb-3" id="quickAthleteInputs">
+                    <!-- Os 14 campos serão gerados aqui -->
+                </div>
+                <div class="text-center">
+                    <button onclick="saveQuickAthletes()" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg text-sm mr-2">
+                        💾 Salvar Todas
+                    </button>
+                    <button onclick="clearQuickInputs()" class="bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg text-sm">
+                        🗑️ Limpar
+                    </button>
+                </div>
+            </div>
+
+            <div id="athletesList" class="space-y-3 mb-4 max-h-96 overflow-y-auto">
+                <!-- Lista de atletas será preenchida aqui -->
+            </div>
+
+            <div class="text-center">
+                <button onclick="closeAthletesModal()" class="bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg text-xs md:text-sm">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuração do Time -->
+    <div id="teamSetupModal" class="fixed inset-0 bg-black/50 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-4xl w-full mx-2 md:mx-4 max-h-[80vh] overflow-y-auto">
+            <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">⚙️ Configurar Time para o Jogo</h3>
+            
+            <div class="mb-4 space-y-2">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-white text-xs md:text-sm font-medium mb-1">Campeonato:</label>
+                        <select id="teamSetupChampionship" onchange="onTeamSetupChampionshipChange()" class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                            <option value="">Selecione um campeonato</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-white text-xs md:text-sm font-medium mb-1">Categoria:</label>
+                        <select id="teamSetupCategory" onchange="loadAthletesForTeamSetup()" class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                            <option value="">Selecione uma categoria</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Atletas Disponíveis com Numeração -->
+                <div>
+                    <h4 class="text-white font-bold mb-2">Atletas Disponíveis</h4>
+                    <div class="mb-2">
+                        <button onclick="generateJerseyNumbers()" class="bg-blue-600 hover:bg-blue-700 text-white py-1 px-2 rounded text-xs">
+                            🎲 Gerar Números Automáticos
+                        </button>
+                        <button onclick="clearAllJerseyNumbers()" class="bg-gray-600 hover:bg-gray-700 text-white py-1 px-2 rounded text-xs ml-1">
+                            🗑️ Limpar Números
+                        </button>
+                    </div>
+                    <div id="availableAthletes" class="space-y-2 max-h-60 overflow-y-auto bg-white/5 p-2 rounded-lg">
+                        <div class="text-white/70 text-center">Selecione campeonato e categoria</div>
+                    </div>
+                </div>
+
+                <!-- Posições na Quadra - Apenas Números -->
+                <div>
+                    <h4 class="text-white font-bold mb-2">Posições na Quadra</h4>
+                    <div class="text-white/70 text-xs mb-2">Digite apenas o número da camisa da atleta</div>
+                    <div class="space-y-2">
+                        <div class="grid grid-cols-1 gap-2">
+                            <div class="flex items-center gap-2">
+                                <label class="text-white text-xs w-16">Posição 1:</label>
+                                <input type="number" id="setupPos1" placeholder="Nº da camisa" min="1" max="99" 
+                                       class="flex-1 px-2 py-1 bg-white/20 border border-white/30 rounded text-white text-xs"
+                                       onchange="updatePositionPreview(1)">
+                                <div id="preview1" class="text-white/70 text-xs w-32"></div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label class="text-white text-xs w-16">Posição 2:</label>
+                                <input type="number" id="setupPos2" placeholder="Nº da camisa" min="1" max="99" 
+                                       class="flex-1 px-2 py-1 bg-white/20 border border-white/30 rounded text-white text-xs"
+                                       onchange="updatePositionPreview(2)">
+                                <div id="preview2" class="text-white/70 text-xs w-32"></div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label class="text-white text-xs w-16">Posição 3:</label>
+                                <input type="number" id="setupPos3" placeholder="Nº da camisa" min="1" max="99" 
+                                       class="flex-1 px-2 py-1 bg-white/20 border border-white/30 rounded text-white text-xs"
+                                       onchange="updatePositionPreview(3)">
+                                <div id="preview3" class="text-white/70 text-xs w-32"></div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label class="text-white text-xs w-16">Posição 4:</label>
+                                <input type="number" id="setupPos4" placeholder="Nº da camisa" min="1" max="99" 
+                                       class="flex-1 px-2 py-1 bg-white/20 border border-white/30 rounded text-white text-xs"
+                                       onchange="updatePositionPreview(4)">
+                                <div id="preview4" class="text-white/70 text-xs w-32"></div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label class="text-white text-xs w-16">Posição 5:</label>
+                                <input type="number" id="setupPos5" placeholder="Nº da camisa" min="1" max="99" 
+                                       class="flex-1 px-2 py-1 bg-white/20 border border-white/30 rounded text-white text-xs"
+                                       onchange="updatePositionPreview(5)">
+                                <div id="preview5" class="text-white/70 text-xs w-32"></div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label class="text-white text-xs w-16">Posição 6:</label>
+                                <input type="number" id="setupPos6" placeholder="Nº da camisa" min="1" max="99" 
+                                       class="flex-1 px-2 py-1 bg-white/20 border border-white/30 rounded text-white text-xs"
+                                       onchange="updatePositionPreview(6)">
+                                <div id="preview6" class="text-white/70 text-xs w-32"></div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label class="text-white text-xs w-16">Líbero:</label>
+                                <input type="number" id="setupPos7" placeholder="Nº da camisa" min="1" max="99" 
+                                       class="flex-1 px-2 py-1 bg-white/20 border border-white/30 rounded text-white text-xs"
+                                       onchange="updatePositionPreview(7)">
+                                <div id="preview7" class="text-white/70 text-xs w-32"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Seleção do Sacador Inicial -->
+                        <div class="mt-4 p-3 bg-yellow-600/20 rounded-lg">
+                            <h5 class="text-white font-bold mb-2">🏐 Quem inicia sacando?</h5>
+                            <div class="text-white/70 text-xs mb-2">No vôlei, o saque é sempre da posição 1</div>
+                            <div class="grid grid-cols-2 gap-2 mb-3">
+                                <button type="button" id="serveAguia" onclick="selectInitialServe('aguia')" 
+                                        class="bg-green-600 hover:bg-green-700 text-white py-2 px-3 rounded-lg font-medium text-sm border-2 border-green-600">
+                                    🦅 ÁGUIA
+                                </button>
+                                <button type="button" id="serveOpponent" onclick="selectInitialServe('opponent')" 
+                                        class="bg-red-600 hover:bg-red-700 text-white py-2 px-3 rounded-lg font-medium text-sm border-2 border-red-600">
+                                    ⚔️ ADVERSÁRIO
+                                </button>
+                            </div>
+                            <div id="serveSelection" class="text-center text-white font-bold">
+                                Selecione quem inicia sacando
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-2 md:gap-3 mt-4 md:mt-6">
+                <button onclick="confirmTeamSetup()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 px-3 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                    Confirmar Escalação
+                </button>
+                <button onclick="closeTeamSetupModal()" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-2 px-3 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Edição de Campeonato -->
+    <div id="editChampionshipModal" class="fixed inset-0 bg-black/50 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-2xl w-full mx-2 md:mx-4 max-h-[80vh] overflow-y-auto">
+            <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">✏️ Editar Campeonato</h3>
+            
+            <div class="mb-4 space-y-2">
+                <input type="text" id="editChampionshipName" placeholder="Nome do campeonato" 
+                       class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                <input type="text" id="editChampionshipDescription" placeholder="Descrição (opcional)" 
+                       class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <input type="text" id="editChampionshipLocation" placeholder="Local padrão (opcional)" 
+                           class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                    <select id="editChampionshipSets" class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                        <option value="3">Melhor de 3 sets</option>
+                        <option value="5">Melhor de 5 sets</option>
+                    </select>
+                    <input type="number" id="editChampionshipSubs" placeholder="Substituições" min="1" max="12" 
+                           class="px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                </div>
+            </div>
+
+            <div class="flex gap-2 md:gap-3">
+                <button onclick="saveChampionshipChanges()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 px-3 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                    Salvar Alterações
+                </button>
+                <button onclick="closeEditChampionshipModal()" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-2 px-3 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Cadastro em Lote -->
+    <div id="bulkRegistrationModal" class="fixed inset-0 bg-black/50 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-4xl w-full mx-2 md:mx-4 max-h-[80vh] overflow-y-auto">
+            <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">📋 Cadastro Rápido - <span id="bulkChampionshipName"></span></h3>
+            
+            <!-- Etapa 1: Categorias -->
+            <div id="bulkStep1" class="mb-6">
+                <h4 class="text-white font-bold mb-3 text-lg">1️⃣ Primeiro, vamos criar as categorias:</h4>
+                <div class="mb-4">
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="bulkCategoryName" placeholder="Nome da categoria (ex: Sub-16 Feminino)" 
+                               class="flex-1 px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                        <button onclick="addCategoryToBulk()" class="bg-green-600 hover:bg-green-700 text-white py-1 md:py-2 px-3 md:px-4 rounded-lg text-xs md:text-sm">
+                            Adicionar
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        <button onclick="addQuickCategory('Sub-14 Feminino')" class="bg-blue-600 hover:bg-blue-700 text-white py-1 px-2 rounded text-xs">Sub-14 F</button>
+                        <button onclick="addQuickCategory('Sub-16 Feminino')" class="bg-blue-600 hover:bg-blue-700 text-white py-1 px-2 rounded text-xs">Sub-16 F</button>
+                        <button onclick="addQuickCategory('Sub-18 Feminino')" class="bg-blue-600 hover:bg-blue-700 text-white py-1 px-2 rounded text-xs">Sub-18 F</button>
+                        <button onclick="addQuickCategory('Adulto Feminino')" class="bg-blue-600 hover:bg-blue-700 text-white py-1 px-2 rounded text-xs">Adulto F</button>
+                    </div>
+                </div>
+                <div id="bulkCategoriesList" class="space-y-2 mb-4 max-h-40 overflow-y-auto bg-white/5 p-2 rounded-lg">
+                    <div class="text-white/70 text-center">Nenhuma categoria adicionada</div>
+                </div>
+                <div class="text-center">
+                    <button onclick="proceedToAthletes()" class="bg-purple-600 hover:bg-purple-700 text-white py-2 px-6 rounded-lg font-medium">
+                        ➡️ Próximo: Cadastrar Atletas
+                    </button>
+                </div>
+            </div>
+
+            <!-- Etapa 2: Atletas -->
+            <div id="bulkStep2" class="mb-6" style="display: none;">
+                <h4 class="text-white font-bold mb-3 text-lg">2️⃣ Agora, vamos cadastrar as atletas:</h4>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-white text-sm font-medium mb-2">Categoria:</label>
+                        <select id="bulkAthleteCategory" class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                            <option value="">Selecione uma categoria</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-white text-sm font-medium mb-2">Posição (opcional):</label>
+                        <select id="bulkAthletePosition" class="w-full px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white text-xs md:text-sm">
+                            <option value="">Selecione posição</option>
+                            <option value="Ponteira">Ponteira</option>
+                            <option value="Oposta">Oposta</option>
+                            <option value="Central">Central</option>
+                            <option value="Levantadora">Levantadora</option>
+                            <option value="Líbero">Líbero</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Cadastro Individual -->
+                <div class="mb-4">
+                    <h5 class="text-white font-bold mb-2">Cadastro Individual:</h5>
+                    <div class="flex gap-2">
+                        <input type="text" id="bulkAthleteName" placeholder="Nome da atleta" 
+                               class="flex-1 px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                        <button onclick="addAthleteToBulk()" class="bg-green-600 hover:bg-green-700 text-white py-1 md:py-2 px-3 md:px-4 rounded-lg text-xs md:text-sm">
+                            Adicionar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cadastro em Lote -->
+                <div class="mb-4">
+                    <h5 class="text-white font-bold mb-2">Cadastro em Lote (uma por linha):</h5>
+                    <textarea id="bulkAthleteNames" placeholder="Digite os nomes das atletas, uma por linha:&#10;Maria Silva&#10;Ana Santos&#10;Carla Oliveira" 
+                              class="w-full px-2 md:px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm h-24 resize-none"></textarea>
+                    <button onclick="addMultipleAthletes()" class="mt-2 bg-blue-600 hover:bg-blue-700 text-white py-1 md:py-2 px-3 md:px-4 rounded-lg text-xs md:text-sm">
+                        📝 Adicionar Todas
+                    </button>
+                </div>
+
+                <div id="bulkAthletesList" class="space-y-2 mb-4 max-h-60 overflow-y-auto bg-white/5 p-2 rounded-lg">
+                    <div class="text-white/70 text-center">Nenhuma atleta cadastrada</div>
+                </div>
+            </div>
+
+            <div class="flex gap-2 md:gap-3">
+                <button onclick="finishBulkRegistration()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 px-3 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                    ✅ Finalizar Cadastro
+                </button>
+                <button onclick="closeBulkRegistrationModal()" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-2 px-3 md:px-4 rounded-lg font-medium text-xs md:text-sm">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Estatísticas Finais -->
+    <div id="finalStatsModal" class="fixed inset-0 bg-black/50 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-4xl w-full mx-2 md:mx-4 max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl md:text-2xl font-bold text-white mb-4 text-center">📊 ESTATÍSTICAS FINAIS DO JOGO</h3>
+            
+            <div id="finalStatsContent" class="space-y-4">
+                <!-- Conteúdo será preenchido dinamicamente -->
+            </div>
+            
+            <div class="text-center mt-6">
+                <button onclick="closeFinalStatsModal()" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-6 rounded-lg font-medium">
+                    Fechar
+                </button>
+                <button onclick="printStats()" class="bg-green-600 hover:bg-green-700 text-white py-2 px-6 rounded-lg font-medium ml-2">
+                    🖨️ Imprimir
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Scout -->
+    <div id="scoutModal" class="fixed inset-0 bg-black/50 modal-backdrop hidden items-center justify-center z-50">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-md w-full mx-2 md:mx-4">
+            <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">📊 Scout</h3>
+            
+            <div class="text-center mb-4">
+                <div class="text-white font-bold" id="scoutPlayerInfo">Atleta: #0 - Nome</div>
+                <div class="text-white/70 text-sm" id="scoutPositionInfo">Posição: 0</div>
+            </div>
+
+            <!-- Fundamentos do Scout com Notas -->
+            <div class="space-y-4 mb-4">
+                <!-- Saque -->
+                <div class="bg-white/5 p-3 rounded-lg">
+                    <h4 class="text-white font-bold mb-2 text-center">🏐 SAQUE</h4>
+                    <div class="grid grid-cols-4 gap-1">
+                        <button onclick="addScoutAction('saque', 'ace')" class="bg-green-600 hover:bg-green-700 text-white py-2 px-1 rounded text-xs">
+                            ACE (4)
+                        </button>
+                        <button onclick="addScoutAction('saque', 'positivo')" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-1 rounded text-xs">
+                            + (3)
+                        </button>
+                        <button onclick="addScoutAction('saque', 'neutro')" class="bg-yellow-600 hover:bg-yellow-700 text-white py-2 px-1 rounded text-xs">
+                            = (2)
+                        </button>
+                        <button onclick="addScoutAction('saque', 'erro')" class="bg-red-600 hover:bg-red-700 text-white py-2 px-1 rounded text-xs">
+                            ERRO (1)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recepção -->
+                <div class="bg-white/5 p-3 rounded-lg">
+                    <h4 class="text-white font-bold mb-2 text-center">📥 RECEPÇÃO</h4>
+                    <div class="grid grid-cols-4 gap-1">
+                        <button onclick="addScoutAction('recepcao', 'perfeita')" class="bg-green-600 hover:bg-green-700 text-white py-2 px-1 rounded text-xs">
+                            PERFEITA (4)
+                        </button>
+                        <button onclick="addScoutAction('recepcao', 'positiva')" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-1 rounded text-xs">
+                            + (3)
+                        </button>
+                        <button onclick="addScoutAction('recepcao', 'neutra')" class="bg-yellow-600 hover:bg-yellow-700 text-white py-2 px-1 rounded text-xs">
+                            = (2)
+                        </button>
+                        <button onclick="addScoutAction('recepcao', 'erro')" class="bg-red-600 hover:bg-red-700 text-white py-2 px-1 rounded text-xs">
+                            ERRO (1)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ataque -->
+                <div class="bg-white/5 p-3 rounded-lg">
+                    <h4 class="text-white font-bold mb-2 text-center">⚡ ATAQUE</h4>
+                    <div class="grid grid-cols-4 gap-1">
+                        <button onclick="addScoutAction('ataque', 'kill')" class="bg-green-600 hover:bg-green-700 text-white py-2 px-1 rounded text-xs">
+                            KILL (4)
+                        </button>
+                        <button onclick="addScoutAction('ataque', 'positivo')" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-1 rounded text-xs">
+                            + (3)
+                        </button>
+                        <button onclick="addScoutAction('ataque', 'neutro')" class="bg-yellow-600 hover:bg-yellow-700 text-white py-2 px-1 rounded text-xs">
+                            = (2)
+                        </button>
+                        <button onclick="addScoutAction('ataque', 'erro')" class="bg-red-600 hover:bg-red-700 text-white py-2 px-1 rounded text-xs">
+                            ERRO (1)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Bloqueio -->
+                <div class="bg-white/5 p-3 rounded-lg">
+                    <h4 class="text-white font-bold mb-2 text-center">🛡️ BLOQUEIO</h4>
+                    <div class="grid grid-cols-3 gap-1">
+                        <button onclick="addScoutAction('bloqueio', 'kill')" class="bg-green-600 hover:bg-green-700 text-white py-2 px-1 rounded text-xs">
+                            KILL (3)
+                        </button>
+                        <button onclick="addScoutAction('bloqueio', 'toque')" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-1 rounded text-xs">
+                            TOQUE (2)
+                        </button>
+                        <button onclick="addScoutAction('bloqueio', 'erro')" class="bg-red-600 hover:bg-red-700 text-white py-2 px-1 rounded text-xs">
+                            ERRO (1)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Defesa -->
+                <div class="bg-white/5 p-3 rounded-lg">
+                    <h4 class="text-white font-bold mb-2 text-center">🏐 DEFESA</h4>
+                    <div class="grid grid-cols-3 gap-1">
+                        <button onclick="addScoutAction('defesa', 'perfeita')" class="bg-green-600 hover:bg-green-700 text-white py-2 px-1 rounded text-xs">
+                            PERFEITA (3)
+                        </button>
+                        <button onclick="addScoutAction('defesa', 'continuou')" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-1 rounded text-xs">
+                            CONTINUOU (2)
+                        </button>
+                        <button onclick="addScoutAction('defesa', 'erro')" class="bg-red-600 hover:bg-red-700 text-white py-2 px-1 rounded text-xs">
+                            NÃO DEU (1)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <button onclick="closeScoutModal()" class="bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg text-xs md:text-sm">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados do sistema - Nova estrutura hierárquica
+        let championships = JSON.parse(localStorage.getItem('apv_championships') || '[]');
+        let athletes = JSON.parse(localStorage.getItem('apv_athletes') || '[]');
+        let scoutData = JSON.parse(localStorage.getItem('apv_scout_data') || '{}');
+
+        // Sistema inicia limpo - sem dados de teste
+        // Os usuários criarão seus próprios campeonatos conforme necessário
+
+        // Estado do jogo
+        let gameState = {
+            ourScore: 0,
+            opponentScore: 0,
+            subsUsed: 0,
+            timeoutsUsed: 0,
+            maxTimeouts: 2,
+            currentServer: 1,
+            initialServer: 1,
+            teamName: 'APV - ÁGUIA',
+            opponentName: 'Adversário',
+            selectedChampionship: '',
+            selectedCategory: '',
+            gameLocation: '',
+            weHaveServe: true,
+            maxSubs: 6,
+            totalSets: 3,
+            currentSet: 1,
+            serveErrors: 0,
+            aces: 0,
+            setsWon: 0,
+            setsLost: 0,
+            timeoutTimer: null,
+            timeoutSeconds: 30,
+            gameStarted: false,
+            selectedScoutPosition: null,
+            controlsVisible: true,
+            // Dados detalhados por set
+            setsData: [],
+            gameStats: {
+                totalSubstitutions: 0,
+                totalTimeouts: 0,
+                totalAces: 0,
+                totalServeErrors: 0,
+                substitutions: [],
+                timeouts: []
+            }
+        };
+
+        // Jogadores nas posições
+        let players = {
+            1: { id: null, number: 1, name: 'Posição 1', position: 'Ponteira' },
+            2: { id: null, number: 2, name: 'Posição 2', position: 'Ponteira' },
+            3: { id: null, number: 3, name: 'Posição 3', position: 'Central' },
+            4: { id: null, number: 4, name: 'Posição 4', position: 'Ponteira' },
+            5: { id: null, number: 5, name: 'Posição 5', position: 'Ponteira' },
+            6: { id: null, number: 6, name: 'Posição 6', position: 'Levantadora' },
+            7: { id: null, number: 7, name: 'Líbero', position: 'Líbero' }
+        };
+
+        // ===== FUNÇÕES DE CADASTRO =====
+
+        // Campeonatos
+        function showChampionshipsModal() {
+            document.getElementById('championshipsModal').classList.remove('hidden');
+            document.getElementById('championshipsModal').classList.add('flex');
+            loadChampionshipsList();
+        }
+
+        function closeChampionshipsModal() {
+            document.getElementById('championshipsModal').classList.add('hidden');
+            document.getElementById('championshipsModal').classList.remove('flex');
+            document.getElementById('newChampionshipName').value = '';
+            document.getElementById('newChampionshipDescription').value = '';
+            document.getElementById('newChampionshipLocation').value = '';
+            document.getElementById('newChampionshipSets').value = '3';
+            document.getElementById('newChampionshipSubs').value = '6';
+        }
+
+        function addChampionship() {
+            const name = document.getElementById('newChampionshipName').value.trim();
+            const description = document.getElementById('newChampionshipDescription').value.trim();
+            const location = document.getElementById('newChampionshipLocation').value.trim();
+            const totalSets = parseInt(document.getElementById('newChampionshipSets').value) || 3;
+            const maxSubs = parseInt(document.getElementById('newChampionshipSubs').value) || 6;
+
+            if (!name) {
+                alert('Digite o nome do campeonato!');
+                return;
+            }
+
+            const championship = {
+                id: Date.now(),
+                name: name,
+                description: description,
+                location: location,
+                totalSets: totalSets,
+                maxSubs: maxSubs,
+                categories: []
+            };
+
+            championships.push(championship);
+            localStorage.setItem('apv_championships', JSON.stringify(championships));
+            loadChampionshipsList();
+            updateChampionshipSelects();
+            
+            document.getElementById('newChampionshipName').value = '';
+            document.getElementById('newChampionshipDescription').value = '';
+            document.getElementById('newChampionshipLocation').value = '';
+            document.getElementById('newChampionshipSets').value = '3';
+            document.getElementById('newChampionshipSubs').value = '6';
+            
+            // Perguntar se quer cadastrar categorias e atletas agora
+            if (confirm(`✅ Campeonato "${name}" criado!\n\n🤔 Deseja cadastrar as categorias e atletas agora?`)) {
+                showBulkRegistrationModal(championship.id);
+            } else {
+                alert('Campeonato criado com sucesso! Você pode adicionar categorias e atletas depois.');
+            }
+        }
+
+        function deleteChampionship(id) {
+            // Converter id para número para comparação correta
+            const championshipId = parseInt(id);
+            const championship = championships.find(c => parseInt(c.id) === championshipId);
+            
+            if (!championship) {
+                alert('Campeonato não encontrado!');
+                return;
+            }
+            
+            const athleteCount = athletes.filter(a => parseInt(a.championshipId) === championshipId).length;
+            
+            let confirmMessage = `⚠️ CONFIRMAÇÃO DE EXCLUSÃO\n\n`;
+            confirmMessage += `Campeonato: "${championship.name}"\n\n`;
+            confirmMessage += `ISSO IRÁ REMOVER:\n`;
+            confirmMessage += `📋 ${championship.categories.length} categorias\n`;
+            confirmMessage += `👥 ${athleteCount} atletas cadastradas\n\n`;
+            confirmMessage += `⚠️ Esta ação não pode ser desfeita!\n\n`;
+            confirmMessage += `Deseja realmente continuar?`;
+            
+            if (confirm(confirmMessage)) {
+                try {
+                    // Remover atletas do campeonato
+                    athletes = athletes.filter(athlete => parseInt(athlete.championshipId) !== championshipId);
+                    localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+                    
+                    // Remover campeonato
+                    championships = championships.filter(champ => parseInt(champ.id) !== championshipId);
+                    localStorage.setItem('apv_championships', JSON.stringify(championships));
+                    
+                    loadChampionshipsList();
+                    updateChampionshipSelects();
+                    alert(`✅ Campeonato "${championship.name}" removido com sucesso!`);
+                } catch (error) {
+                    console.error('Erro ao remover campeonato:', error);
+                    alert('❌ Erro ao remover campeonato. Tente novamente.');
+                }
+            }
+        }
+
+        function loadChampionshipsList() {
+            const list = document.getElementById('championshipsList');
+            list.innerHTML = '';
+
+            championships.forEach(championship => {
+                const athleteCount = athletes.filter(a => a.championshipId === championship.id).length;
+                
+                const item = document.createElement('div');
+                item.className = 'bg-white/10 p-3 rounded-lg';
+                item.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="text-white flex-1">
+                            <div class="font-bold text-lg">${championship.name}</div>
+                            ${championship.description ? `<div class="text-sm text-white/70 mb-1">${championship.description}</div>` : ''}
+                            ${championship.location ? `<div class="text-sm text-white/70">📍 ${championship.location}</div>` : ''}
+                            <div class="text-sm text-green-400 mt-1">
+                                📋 ${championship.categories.length} categorias • 👥 ${athleteCount} atletas • 🏐 ${championship.totalSets || 3} sets • 🔄 ${championship.maxSubs || 6} subs
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="manageCategoriesInChampionship(${championship.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs">
+                                Categorias
+                            </button>
+                            <button onclick="editChampionship(${championship.id})" class="bg-yellow-600 hover:bg-yellow-700 text-white px-2 py-1 rounded text-xs">
+                                Editar
+                            </button>
+                            <button onclick="deleteChampionship(${championship.id})" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">
+                                Excluir
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-xs text-white/60">
+                        ${championship.categories.map(cat => cat.name).join(' • ')}
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        // Gerenciar categorias dentro de um campeonato
+        function manageCategoriesInChampionship(championshipId) {
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            if (!championship) {
+                alert('Campeonato não encontrado!');
+                return;
+            }
+            
+            // Abrir modal específico para gerenciar categorias
+            showCategoryManagementModal(championship);
+        }
+
+        // Variável global para armazenar o ID do campeonato sendo editado
+        let editingChampionshipId = null;
+
+        // Editar campeonato
+        function editChampionship(championshipId) {
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            if (!championship) {
+                alert('Campeonato não encontrado!');
+                return;
+            }
+            
+            editingChampionshipId = championshipId;
+            
+            // Preencher campos com dados atuais
+            document.getElementById('editChampionshipName').value = championship.name || '';
+            document.getElementById('editChampionshipDescription').value = championship.description || '';
+            document.getElementById('editChampionshipLocation').value = championship.location || '';
+            document.getElementById('editChampionshipSets').value = championship.totalSets || 3;
+            document.getElementById('editChampionshipSubs').value = championship.maxSubs || 6;
+            
+            // Abrir modal
+            document.getElementById('editChampionshipModal').classList.remove('hidden');
+            document.getElementById('editChampionshipModal').classList.add('flex');
+        }
+
+        function closeEditChampionshipModal() {
+            document.getElementById('editChampionshipModal').classList.add('hidden');
+            document.getElementById('editChampionshipModal').classList.remove('flex');
+            editingChampionshipId = null;
+            
+            // Limpar campos
+            document.getElementById('editChampionshipName').value = '';
+            document.getElementById('editChampionshipDescription').value = '';
+            document.getElementById('editChampionshipLocation').value = '';
+            document.getElementById('editChampionshipSets').value = '3';
+            document.getElementById('editChampionshipSubs').value = '6';
+        }
+
+        function saveChampionshipChanges() {
+            if (!editingChampionshipId) {
+                alert('Erro: Nenhum campeonato selecionado para edição!');
+                return;
+            }
+            
+            const name = document.getElementById('editChampionshipName').value.trim();
+            const description = document.getElementById('editChampionshipDescription').value.trim();
+            const location = document.getElementById('editChampionshipLocation').value.trim();
+            const totalSets = parseInt(document.getElementById('editChampionshipSets').value) || 3;
+            const maxSubs = parseInt(document.getElementById('editChampionshipSubs').value) || 6;
+            
+            if (!name) {
+                alert('O nome do campeonato é obrigatório!');
+                return;
+            }
+            
+            // Verificar se já existe outro campeonato com o mesmo nome
+            const existingChampionship = championships.find(c => 
+                parseInt(c.id) !== parseInt(editingChampionshipId) && 
+                c.name.toLowerCase() === name.toLowerCase()
+            );
+            
+            if (existingChampionship) {
+                alert('Já existe um campeonato com este nome!');
+                return;
+            }
+            
+            // Encontrar e atualizar o campeonato
+            const championship = championships.find(c => parseInt(c.id) === parseInt(editingChampionshipId));
+            if (!championship) {
+                alert('Erro: Campeonato não encontrado!');
+                return;
+            }
+            
+            const oldName = championship.name;
+            
+            // Atualizar dados do campeonato
+            championship.name = name;
+            championship.description = description;
+            championship.location = location;
+            championship.totalSets = totalSets;
+            championship.maxSubs = maxSubs;
+            
+            // Atualizar nome do campeonato nas atletas
+            athletes.forEach(athlete => {
+                if (parseInt(athlete.championshipId) === parseInt(editingChampionshipId)) {
+                    athlete.championshipName = name;
+                }
+            });
+            
+            // Salvar no localStorage
+            localStorage.setItem('apv_championships', JSON.stringify(championships));
+            localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+            
+            // Atualizar listas e selects
+            loadChampionshipsList();
+            updateChampionshipSelects();
+            
+            closeEditChampionshipModal();
+            
+            let message = `✅ Campeonato atualizado com sucesso!\n\n`;
+            if (oldName !== name) {
+                message += `📝 Nome alterado de "${oldName}" para "${name}"\n`;
+            }
+            message += `📋 Descrição: ${description || 'Não informada'}\n`;
+            message += `📍 Local padrão: ${location || 'Não informado'}\n`;
+            message += `🏐 Formato: Melhor de ${totalSets} sets\n`;
+            message += `🔄 Substituições permitidas: ${maxSubs}`;
+            
+            alert(message);
+        }
+
+        // Modal para gerenciar categorias de um campeonato específico
+        function showCategoryManagementModal(championship) {
+            // Criar modal dinamicamente
+            const modalHtml = `
+                <div id="categoryManagementModal" class="fixed inset-0 bg-black/50 modal-backdrop flex items-center justify-center z-50">
+                    <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-white/20 max-w-2xl w-full mx-2 md:mx-4 max-h-[80vh] overflow-y-auto">
+                        <h3 class="text-base md:text-xl font-bold text-white mb-3 md:mb-4 text-center">
+                            📋 Categorias - ${championship.name}
+                        </h3>
+                        
+                        <div class="mb-4">
+                            <div class="flex gap-2">
+                                <input type="text" id="newCategoryNameInModal" placeholder="Nome da categoria (ex: Sub-16 Feminino)" 
+                                       class="flex-1 px-2 md:px-3 py-1 md:py-2 bg-white/20 border border-white/30 rounded-lg text-white placeholder-white/60 text-xs md:text-sm">
+                                <button onclick="addCategoryToChampionship(${championship.id})" class="bg-green-600 hover:bg-green-700 text-white py-1 md:py-2 px-3 md:px-4 rounded-lg text-xs md:text-sm">
+                                    Adicionar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="categoriesInChampionshipList" class="space-y-2 mb-4 max-h-60 overflow-y-auto">
+                            <!-- Lista será preenchida aqui -->
+                        </div>
+
+                        <div class="text-center">
+                            <button onclick="closeCategoryManagementModal()" class="bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg text-xs md:text-sm">
+                                Fechar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Remover modal anterior se existir
+            const existingModal = document.getElementById('categoryManagementModal');
+            if (existingModal) {
+                existingModal.remove();
+            }
+            
+            // Adicionar novo modal
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            
+            // Carregar lista de categorias
+            loadCategoriesInChampionship(championship.id);
+        }
+
+        function loadCategoriesInChampionship(championshipId) {
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            if (!championship) return;
+            
+            const list = document.getElementById('categoriesInChampionshipList');
+            list.innerHTML = '';
+
+            if (championship.categories.length === 0) {
+                list.innerHTML = '<div class="text-white/70 text-center">Nenhuma categoria cadastrada</div>';
+                return;
+            }
+
+            championship.categories.forEach(category => {
+                const athleteCount = athletes.filter(a => parseInt(a.categoryId) === parseInt(category.id)).length;
+                
+                const item = document.createElement('div');
+                item.className = 'bg-white/10 p-2 rounded-lg flex justify-between items-center';
+                item.innerHTML = `
+                    <div class="text-white">
+                        <div class="font-bold">${category.name}</div>
+                        <div class="text-sm text-white/70">👥 ${athleteCount} atletas</div>
+                    </div>
+                    <button onclick="removeCategoryFromChampionship(${championshipId}, ${category.id})" 
+                            class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">
+                        Remover
+                    </button>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function addCategoryToChampionship(championshipId) {
+            const input = document.getElementById('newCategoryNameInModal');
+            const categoryName = input.value.trim();
+            
+            if (!categoryName) {
+                alert('Digite o nome da categoria!');
+                return;
+            }
+            
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            if (!championship) {
+                alert('Campeonato não encontrado!');
+                return;
+            }
+            
+            // Verificar se categoria já existe
+            const exists = championship.categories.some(cat => 
+                cat.name.toLowerCase() === categoryName.toLowerCase()
+            );
+            
+            if (exists) {
+                alert('Esta categoria já existe neste campeonato!');
+                return;
+            }
+            
+            const categoryId = Date.now();
+            championship.categories.push({
+                id: categoryId,
+                name: categoryName
+            });
+            
+            localStorage.setItem('apv_championships', JSON.stringify(championships));
+            loadCategoriesInChampionship(championshipId);
+            loadChampionshipsList();
+            updateChampionshipSelects();
+            
+            input.value = '';
+            
+            // Perguntar se quer cadastrar atletas agora
+            if (confirm(`✅ Categoria "${categoryName}" criada!\n\n🤔 Deseja cadastrar atletas para esta categoria agora?`)) {
+                closeCategoryManagementModal();
+                showAthletesModal();
+                // Pré-selecionar o campeonato e categoria
+                document.getElementById('athleteChampionship').value = championshipId;
+                onAthleteChampionshipChange();
+                document.getElementById('athleteCategory').value = categoryId;
+            } else {
+                alert(`✅ Categoria "${categoryName}" adicionada com sucesso!`);
+            }
+        }
+
+        function removeCategoryFromChampionship(championshipId, categoryId) {
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            if (!championship) {
+                alert('Campeonato não encontrado!');
+                return;
+            }
+            
+            const category = championship.categories.find(cat => parseInt(cat.id) === parseInt(categoryId));
+            if (!category) {
+                alert('Categoria não encontrada!');
+                return;
+            }
+            
+            const athleteCount = athletes.filter(a => parseInt(a.categoryId) === parseInt(categoryId)).length;
+            
+            let confirmMessage = `Confirma a remoção da categoria "${category.name}"?`;
+            if (athleteCount > 0) {
+                confirmMessage += `\n\n⚠️ ATENÇÃO: Isso também removerá ${athleteCount} atletas cadastradas nesta categoria!`;
+            }
+            
+            if (confirm(confirmMessage)) {
+                try {
+                    // Remover atletas da categoria
+                    athletes = athletes.filter(athlete => parseInt(athlete.categoryId) !== parseInt(categoryId));
+                    localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+                    
+                    // Remover categoria do campeonato
+                    championship.categories = championship.categories.filter(cat => parseInt(cat.id) !== parseInt(categoryId));
+                    localStorage.setItem('apv_championships', JSON.stringify(championships));
+                    
+                    loadCategoriesInChampionship(championshipId);
+                    loadChampionshipsList();
+                    updateChampionshipSelects();
+                    alert(`✅ Categoria "${category.name}" removida com sucesso!`);
+                } catch (error) {
+                    console.error('Erro ao remover categoria:', error);
+                    alert('❌ Erro ao remover categoria. Tente novamente.');
+                }
+            }
+        }
+
+        function closeCategoryManagementModal() {
+            const modal = document.getElementById('categoryManagementModal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        // Categorias (agora são gerenciadas dentro dos campeonatos)
+        function showCategoriesModal() {
+            alert('📋 As categorias agora são gerenciadas dentro de cada campeonato!\n\n1. Vá em "🏆 Campeonatos"\n2. Clique em "Categorias" no campeonato desejado\n3. Adicione as categorias específicas daquele campeonato');
+        }
+
+        // Atletas
+        function showAthletesModal() {
+            document.getElementById('athletesModal').classList.remove('hidden');
+            document.getElementById('athletesModal').classList.add('flex');
+            updateChampionshipSelects();
+            loadAthletesList();
+            generateQuickAthleteInputs();
+        }
+
+        function closeAthletesModal() {
+            document.getElementById('athletesModal').classList.add('hidden');
+            document.getElementById('athletesModal').classList.remove('flex');
+            document.getElementById('newAthleteName').value = '';
+            document.getElementById('athleteChampionship').value = '';
+            document.getElementById('athleteCategory').value = '';
+            document.getElementById('athletePosition').value = '';
+        }
+
+        function addAthlete() {
+            const name = document.getElementById('newAthleteName').value.trim();
+            const championshipId = document.getElementById('athleteChampionship').value;
+            const categoryId = document.getElementById('athleteCategory').value;
+            const position = document.getElementById('athletePosition').value;
+
+            if (!name || !championshipId || !categoryId) {
+                alert('Preencha todos os campos obrigatórios!');
+                return;
+            }
+
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            const category = championship.categories.find(cat => parseInt(cat.id) === parseInt(categoryId));
+            
+            const athlete = {
+                id: Date.now(),
+                name: name,
+                championshipId: parseInt(championshipId),
+                championshipName: championship.name,
+                categoryId: parseInt(categoryId),
+                categoryName: category.name,
+                position: position || 'Não especificada'
+            };
+
+            athletes.push(athlete);
+            localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+            loadAthletesList();
+            
+            document.getElementById('newAthleteName').value = '';
+            document.getElementById('athleteChampionship').value = '';
+            document.getElementById('athleteCategory').value = '';
+            document.getElementById('athletePosition').value = '';
+            alert('Atleta cadastrada com sucesso!');
+        }
+
+        function deleteAthlete(id) {
+            if (confirm('Deseja realmente excluir esta atleta?')) {
+                athletes = athletes.filter(athlete => parseInt(athlete.id) !== parseInt(id));
+                localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+                loadAthletesList();
+            }
+        }
+
+        function loadAthletesList() {
+            const list = document.getElementById('athletesList');
+            list.innerHTML = '';
+
+            // Agrupar atletas por campeonato
+            const athletesByChampionship = {};
+            athletes.forEach(athlete => {
+                const champId = parseInt(athlete.championshipId);
+                if (!athletesByChampionship[champId]) {
+                    athletesByChampionship[champId] = [];
+                }
+                athletesByChampionship[champId].push(athlete);
+            });
+
+            Object.keys(athletesByChampionship).forEach(championshipId => {
+                const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+                if (!championship) return;
+
+                const championshipDiv = document.createElement('div');
+                championshipDiv.className = 'mb-4';
+                championshipDiv.innerHTML = `
+                    <h4 class="text-white font-bold mb-2 text-lg">🏆 ${championship.name}</h4>
+                `;
+
+                const athletesInChampionship = athletesByChampionship[championshipId];
+                
+                // Agrupar por categoria dentro do campeonato
+                const athletesByCategory = {};
+                athletesInChampionship.forEach(athlete => {
+                    if (!athletesByCategory[athlete.categoryName]) {
+                        athletesByCategory[athlete.categoryName] = [];
+                    }
+                    athletesByCategory[athlete.categoryName].push(athlete);
+                });
+
+                Object.keys(athletesByCategory).forEach(categoryName => {
+                    const categoryDiv = document.createElement('div');
+                    categoryDiv.className = 'mb-3 ml-4';
+                    categoryDiv.innerHTML = `
+                        <h5 class="text-white font-bold mb-2 text-base">📋 ${categoryName} (${athletesByCategory[categoryName].length} atletas)</h5>
+                    `;
+
+                    athletesByCategory[categoryName].forEach(athlete => {
+                        const item = document.createElement('div');
+                        item.className = 'bg-white/10 p-2 rounded-lg mb-1 ml-4';
+                        item.innerHTML = `
+                            <div class="flex justify-between items-start">
+                                <div class="text-white">
+                                    <div class="font-bold">${athlete.name}</div>
+                                    <div class="text-sm text-white/70">
+                                        ${athlete.position !== 'Não especificada' ? `🏐 ${athlete.position}` : ''}
+                                    </div>
+                                </div>
+                                <div class="flex gap-1">
+                                    <button onclick="editAthlete(${athlete.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs">
+                                        Editar
+                                    </button>
+                                    <button onclick="deleteAthlete(${athlete.id})" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">
+                                        Excluir
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                        categoryDiv.appendChild(item);
+                    });
+
+                    championshipDiv.appendChild(categoryDiv);
+                });
+
+                list.appendChild(championshipDiv);
+            });
+
+            if (athletes.length === 0) {
+                list.innerHTML = '<div class="text-white/70 text-center">Nenhuma atleta cadastrada</div>';
+            }
+        }
+
+        // Gerar campos para cadastro rápido
+        function generateQuickAthleteInputs() {
+            const container = document.getElementById('quickAthleteInputs');
+            container.innerHTML = '';
+            
+            for (let i = 1; i <= 24; i++) {
+                const inputDiv = document.createElement('div');
+                inputDiv.className = 'flex items-center gap-2';
+                inputDiv.innerHTML = `
+                    <span class="text-white text-sm w-6">${i}.</span>
+                    <input type="text" id="quickAthlete${i}" placeholder="Nome da atleta ${i}" 
+                           class="flex-1 px-2 py-1 bg-white/20 border border-white/30 rounded text-white placeholder-white/60 text-xs">
+                    <select id="quickPosition${i}" class="px-2 py-1 bg-white/20 border border-white/30 rounded text-white text-xs">
+                        <option value="">Posição</option>
+                        <option value="Ponteira">Ponteira</option>
+                        <option value="Oposta">Oposta</option>
+                        <option value="Central">Central</option>
+                        <option value="Levantadora">Levantadora</option>
+                        <option value="Líbero">Líbero</option>
+                    </select>
+                `;
+                container.appendChild(inputDiv);
+            }
+        }
+
+        // Salvar atletas do cadastro rápido
+        function saveQuickAthletes() {
+            const championshipId = document.getElementById('athleteChampionship').value;
+            const categoryId = document.getElementById('athleteCategory').value;
+            
+            if (!championshipId || !categoryId) {
+                alert('Selecione campeonato e categoria primeiro!');
+                return;
+            }
+
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            const category = championship.categories.find(cat => parseInt(cat.id) === parseInt(categoryId));
+            
+            let addedCount = 0;
+            
+            for (let i = 1; i <= 24; i++) {
+                const nameInput = document.getElementById(`quickAthlete${i}`);
+                const positionSelect = document.getElementById(`quickPosition${i}`);
+                
+                const name = nameInput.value.trim();
+                const position = positionSelect.value || 'Não especificada';
+                
+                if (name) {
+                    const athlete = {
+                        id: Date.now() + i,
+                        name: name,
+                        championshipId: parseInt(championshipId),
+                        championshipName: championship.name,
+                        categoryId: parseInt(categoryId),
+                        categoryName: category.name,
+                        position: position
+                    };
+                    
+                    athletes.push(athlete);
+                    addedCount++;
+                    
+                    // Limpar campo após adicionar
+                    nameInput.value = '';
+                    positionSelect.value = '';
+                }
+            }
+            
+            if (addedCount > 0) {
+                localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+                loadAthletesList();
+                alert(`✅ ${addedCount} atletas cadastradas com sucesso!`);
+            } else {
+                alert('Digite pelo menos um nome para cadastrar!');
+            }
+        }
+
+        // Limpar campos do cadastro rápido
+        function clearQuickInputs() {
+            if (confirm('Deseja limpar todos os campos?')) {
+                for (let i = 1; i <= 24; i++) {
+                    document.getElementById(`quickAthlete${i}`).value = '';
+                    document.getElementById(`quickPosition${i}`).value = '';
+                }
+            }
+        }
+
+        // Cadastrar atletas em bloco
+        function addBulkAthletes() {
+            const championshipId = document.getElementById('athleteChampionship').value;
+            const categoryId = document.getElementById('athleteCategory').value;
+            const bulkNames = document.getElementById('bulkAthleteNames').value.trim();
+            const bulkPosition = document.getElementById('bulkAthletePosition').value;
+
+            if (!championshipId || !categoryId) {
+                alert('Selecione campeonato e categoria primeiro!');
+                return;
+            }
+
+            if (!bulkNames) {
+                alert('Cole os nomes das atletas no campo de texto!');
+                return;
+            }
+
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            if (!championship) {
+                alert('Campeonato não encontrado!');
+                return;
+            }
+
+            const category = championship.categories.find(cat => parseInt(cat.id) === parseInt(categoryId));
+            if (!category) {
+                alert('Categoria não encontrada!');
+                return;
+            }
+            
+            // Dividir por linhas e filtrar linhas vazias
+            const names = bulkNames.split('\n')
+                .map(name => name.trim())
+                .filter(name => name.length > 0);
+
+            if (names.length === 0) {
+                alert('Nenhum nome válido encontrado!');
+                return;
+            }
+
+            let addedCount = 0;
+            const duplicates = [];
+            const errors = [];
+
+            names.forEach((name, index) => {
+                try {
+                    // Verificar se já existe atleta com mesmo nome na mesma categoria
+                    const exists = athletes.some(athlete => 
+                        parseInt(athlete.championshipId) === parseInt(championshipId) &&
+                        parseInt(athlete.categoryId) === parseInt(categoryId) &&
+                        athlete.name.toLowerCase() === name.toLowerCase()
+                    );
+
+                    if (exists) {
+                        duplicates.push(name);
+                    } else {
+                        const athlete = {
+                            id: Date.now() + index + Math.random() * 1000,
+                            name: name,
+                            championshipId: parseInt(championshipId),
+                            championshipName: championship.name,
+                            categoryId: parseInt(categoryId),
+                            categoryName: category.name,
+                            position: bulkPosition || 'Não especificada'
+                        };
+                        
+                        athletes.push(athlete);
+                        addedCount++;
+                    }
+                } catch (error) {
+                    console.error('Erro ao processar atleta:', name, error);
+                    errors.push(name);
+                }
+            });
+
+            if (addedCount > 0) {
+                try {
+                    localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+                    loadAthletesList();
+                    
+                    let message = `✅ ${addedCount} atletas cadastradas com sucesso!`;
+                    
+                    if (duplicates.length > 0) {
+                        message += `\n\n⚠️ ${duplicates.length} atletas já existiam e foram ignoradas:\n`;
+                        message += duplicates.slice(0, 5).join('\n');
+                        if (duplicates.length > 5) {
+                            message += `\n... e mais ${duplicates.length - 5}`;
+                        }
+                    }
+
+                    if (errors.length > 0) {
+                        message += `\n\n❌ ${errors.length} atletas tiveram erro no cadastro:\n`;
+                        message += errors.slice(0, 3).join('\n');
+                        if (errors.length > 3) {
+                            message += `\n... e mais ${errors.length - 3}`;
+                        }
+                    }
+                    
+                    alert(message);
+                    
+                    // Limpar campo após sucesso
+                    document.getElementById('bulkAthleteNames').value = '';
+                    document.getElementById('bulkAthletePosition').value = '';
+                } catch (error) {
+                    console.error('Erro ao salvar atletas:', error);
+                    alert('❌ Erro ao salvar atletas. Tente novamente.');
+                }
+            } else {
+                if (duplicates.length > 0) {
+                    alert('❌ Nenhuma atleta foi cadastrada. Todas já existem na categoria selecionada.');
+                } else {
+                    alert('❌ Erro no cadastro. Verifique os dados e tente novamente.');
+                }
+            }
+        }
+
+        // Limpar campo de cadastro em bloco
+        function clearBulkText() {
+            if (confirm('Deseja limpar o campo de texto?')) {
+                document.getElementById('bulkAthleteNames').value = '';
+                document.getElementById('bulkAthletePosition').value = '';
+            }
+        }
+
+        // Editar atleta
+        function editAthlete(id) {
+            const athlete = athletes.find(a => parseInt(a.id) === parseInt(id));
+            if (!athlete) {
+                alert('Atleta não encontrada!');
+                return;
+            }
+            
+            const newName = prompt('Digite o novo nome:', athlete.name);
+            if (newName && newName.trim() !== '') {
+                athlete.name = newName.trim();
+                
+                const newPosition = prompt('Digite a nova posição (ou deixe vazio):', athlete.position === 'Não especificada' ? '' : athlete.position);
+                athlete.position = newPosition && newPosition.trim() !== '' ? newPosition.trim() : 'Não especificada';
+                
+                localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+                loadAthletesList();
+                alert('✅ Atleta atualizada com sucesso!');
+            }
+        }
+
+        // Atualizar categorias quando campeonato for selecionado
+        function onAthleteChampionshipChange() {
+            const championshipId = document.getElementById('athleteChampionship').value;
+            const categorySelect = document.getElementById('athleteCategory');
+            
+            categorySelect.innerHTML = '<option value="">Selecione uma categoria</option>';
+            
+            if (championshipId) {
+                const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+                if (championship) {
+                    championship.categories.forEach(category => {
+                        const option = document.createElement('option');
+                        option.value = category.id;
+                        option.textContent = category.name;
+                        categorySelect.appendChild(option);
+                    });
+                    
+                    // Se só tem uma categoria, selecionar automaticamente
+                    if (championship.categories.length === 1) {
+                        categorySelect.value = championship.categories[0].id;
+                    }
+                }
+            }
+        }
+
+        // Configuração do Time
+        function showTeamSetupModal() {
+            document.getElementById('teamSetupModal').classList.remove('hidden');
+            document.getElementById('teamSetupModal').classList.add('flex');
+            updateChampionshipSelects();
+            
+            // Resetar seleção de saque inicial
+            initialServeTeam = null;
+            document.getElementById('serveAguia').className = 'bg-green-600 hover:bg-green-700 text-white py-2 px-3 rounded-lg font-medium text-sm border-2 border-green-600';
+            document.getElementById('serveOpponent').className = 'bg-red-600 hover:bg-red-700 text-white py-2 px-3 rounded-lg font-medium text-sm border-2 border-red-600';
+            document.getElementById('serveSelection').textContent = 'Selecione quem inicia sacando';
+            document.getElementById('serveSelection').className = 'text-center text-white font-bold';
+        }
+
+        function closeTeamSetupModal() {
+            document.getElementById('teamSetupModal').classList.add('hidden');
+            document.getElementById('teamSetupModal').classList.remove('flex');
+        }
+
+        // Variável global para armazenar atletas com números
+        let athletesWithNumbers = [];
+        let initialServeTeam = null; // 'aguia' ou 'opponent'
+
+        function selectInitialServe(team) {
+            initialServeTeam = team;
+            
+            // Resetar estilos dos botões
+            document.getElementById('serveAguia').className = 'bg-green-600 hover:bg-green-700 text-white py-2 px-3 rounded-lg font-medium text-sm border-2 border-green-600';
+            document.getElementById('serveOpponent').className = 'bg-red-600 hover:bg-red-700 text-white py-2 px-3 rounded-lg font-medium text-sm border-2 border-red-600';
+            
+            if (team === 'aguia') {
+                document.getElementById('serveAguia').className = 'bg-green-600 hover:bg-green-700 text-white py-2 px-3 rounded-lg font-medium text-sm border-2 border-yellow-400 shadow-lg';
+                document.getElementById('serveSelection').textContent = '🦅 ÁGUIA inicia sacando';
+                document.getElementById('serveSelection').className = 'text-center text-green-400 font-bold';
+            } else {
+                document.getElementById('serveOpponent').className = 'bg-red-600 hover:bg-red-700 text-white py-2 px-3 rounded-lg font-medium text-sm border-2 border-yellow-400 shadow-lg';
+                document.getElementById('serveSelection').textContent = '⚔️ ADVERSÁRIO inicia sacando';
+                document.getElementById('serveSelection').className = 'text-center text-red-400 font-bold';
+            }
+        }
+
+        function loadAthletesForTeamSetup() {
+            const championshipId = document.getElementById('teamSetupChampionship').value;
+            const categoryId = document.getElementById('teamSetupCategory').value;
+            const availableDiv = document.getElementById('availableAthletes');
+            
+            // Limpar campos de posição
+            for (let i = 1; i <= 7; i++) {
+                document.getElementById(`setupPos${i}`).value = '';
+                document.getElementById(`preview${i}`).textContent = '';
+            }
+
+            if (!championshipId || !categoryId) {
+                availableDiv.innerHTML = '<div class="text-white/70 text-center">Selecione campeonato e categoria</div>';
+                athletesWithNumbers = [];
+                return;
+            }
+
+            const categoryAthletes = athletes.filter(athlete => 
+                parseInt(athlete.championshipId) === parseInt(championshipId) && parseInt(athlete.categoryId) === parseInt(categoryId)
+            );
+            
+            availableDiv.innerHTML = '';
+            if (categoryAthletes.length === 0) {
+                availableDiv.innerHTML = '<div class="text-white/70 text-center">Nenhuma atleta cadastrada nesta categoria</div>';
+                athletesWithNumbers = [];
+                return;
+            }
+
+            // Inicializar atletas com números vazios
+            athletesWithNumbers = categoryAthletes.map(athlete => ({
+                ...athlete,
+                jerseyNumber: null
+            }));
+
+            renderAthletesWithNumbers();
+        }
+
+        function renderAthletesWithNumbers() {
+            const availableDiv = document.getElementById('availableAthletes');
+            availableDiv.innerHTML = '';
+
+            athletesWithNumbers.forEach((athlete, index) => {
+                const item = document.createElement('div');
+                item.className = 'bg-white/10 p-2 rounded text-white text-sm flex items-center gap-2';
+                item.innerHTML = `
+                    <div class="flex-1">
+                        <div class="font-bold">${athlete.name}</div>
+                        <div class="text-white/70 text-xs">${athlete.position}</div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-white/70 text-xs">Nº:</span>
+                        <input type="number" 
+                               value="${athlete.jerseyNumber || ''}" 
+                               placeholder="0" 
+                               min="1" 
+                               max="99" 
+                               class="w-12 px-1 py-1 bg-white/20 border border-white/30 rounded text-white text-xs text-center"
+                               onchange="updateAthleteNumber(${index}, this.value)">
+                    </div>
+                `;
+                availableDiv.appendChild(item);
+            });
+        }
+
+        function updateAthleteNumber(athleteIndex, number) {
+            const num = parseInt(number);
+            
+            // Verificar se o número já está sendo usado
+            if (num && athletesWithNumbers.some((athlete, index) => 
+                index !== athleteIndex && parseInt(athlete.jerseyNumber) === num)) {
+                alert(`O número ${num} já está sendo usado por outra atleta!`);
+                renderAthletesWithNumbers(); // Re-renderizar para limpar o campo
+                return;
+            }
+            
+            athletesWithNumbers[athleteIndex].jerseyNumber = num || null;
+            
+            // Atualizar previews das posições se este número estiver sendo usado
+            for (let pos = 1; pos <= 7; pos++) {
+                const posInput = document.getElementById(`setupPos${pos}`);
+                if (parseInt(posInput.value) === num) {
+                    updatePositionPreview(pos);
+                }
+            }
+        }
+
+        function updatePositionPreview(position) {
+            const numberInput = document.getElementById(`setupPos${position}`);
+            const preview = document.getElementById(`preview${position}`);
+            const number = parseInt(numberInput.value);
+            
+            if (!number) {
+                preview.textContent = '';
+                return;
+            }
+            
+            const athlete = athletesWithNumbers.find(a => parseInt(a.jerseyNumber) === number);
+            if (athlete) {
+                preview.textContent = athlete.name;
+                preview.className = 'text-green-400 text-xs w-32';
+            } else {
+                preview.textContent = 'Número não encontrado';
+                preview.className = 'text-red-400 text-xs w-32';
+            }
+        }
+
+        function generateJerseyNumbers() {
+            if (athletesWithNumbers.length === 0) {
+                alert('Carregue as atletas primeiro!');
+                return;
+            }
+            
+            // Gerar números sequenciais de 1 até o número de atletas
+            athletesWithNumbers.forEach((athlete, index) => {
+                athlete.jerseyNumber = index + 1;
+            });
+            
+            renderAthletesWithNumbers();
+            alert(`✅ Números gerados automaticamente de 1 a ${athletesWithNumbers.length}!`);
+        }
+
+        function clearAllJerseyNumbers() {
+            if (confirm('Deseja limpar todos os números das camisas?')) {
+                athletesWithNumbers.forEach(athlete => {
+                    athlete.jerseyNumber = null;
+                });
+                
+                // Limpar também os campos de posição
+                for (let i = 1; i <= 7; i++) {
+                    document.getElementById(`setupPos${i}`).value = '';
+                    document.getElementById(`preview${i}`).textContent = '';
+                }
+                
+                renderAthletesWithNumbers();
+                alert('✅ Todos os números foram limpos!');
+            }
+        }
+
+        function onTeamSetupChampionshipChange() {
+            const championshipId = document.getElementById('teamSetupChampionship').value;
+            const categorySelect = document.getElementById('teamSetupCategory');
+            
+            categorySelect.innerHTML = '<option value="">Selecione uma categoria</option>';
+            
+            if (championshipId) {
+                const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+                if (championship) {
+                    championship.categories.forEach(category => {
+                        const option = document.createElement('option');
+                        option.value = category.id;
+                        option.textContent = category.name;
+                        categorySelect.appendChild(option);
+                    });
+                }
+            }
+            
+            // Limpar atletas disponíveis
+            document.getElementById('availableAthletes').innerHTML = '<div class="text-white/70 text-center">Selecione uma categoria</div>';
+        }
+
+        function confirmTeamSetup() {
+            const championshipId = document.getElementById('teamSetupChampionship').value;
+            const categoryId = document.getElementById('teamSetupCategory').value;
+            
+            if (!championshipId || !categoryId) {
+                alert('Selecione campeonato e categoria!');
+                return;
+            }
+
+            if (!initialServeTeam) {
+                alert('Selecione quem inicia sacando (ÁGUIA ou ADVERSÁRIO)!');
+                return;
+            }
+
+            // Verificar se todas as posições estão preenchidas
+            const usedNumbers = [];
+            for (let i = 1; i <= 7; i++) {
+                const jerseyNumber = parseInt(document.getElementById(`setupPos${i}`).value);
+                
+                if (!jerseyNumber || jerseyNumber < 1 || jerseyNumber > 99) {
+                    alert(`Digite um número de camisa válido (1-99) para a posição ${i}!`);
+                    return;
+                }
+                
+                // Verificar se o número existe nas atletas disponíveis
+                const athlete = athletesWithNumbers.find(a => parseInt(a.jerseyNumber) === jerseyNumber);
+                if (!athlete) {
+                    alert(`O número ${jerseyNumber} não foi atribuído a nenhuma atleta! Verifique a lista de atletas disponíveis.`);
+                    return;
+                }
+                
+                // Verificar números duplicados nas posições
+                if (usedNumbers.includes(jerseyNumber)) {
+                    alert(`O número ${jerseyNumber} está sendo usado em mais de uma posição!`);
+                    return;
+                }
+                usedNumbers.push(jerseyNumber);
+            }
+
+            // Configurar jogadores com base nos números das camisas
+            for (let i = 1; i <= 7; i++) {
+                const jerseyNumber = parseInt(document.getElementById(`setupPos${i}`).value);
+                const athlete = athletesWithNumbers.find(a => parseInt(a.jerseyNumber) === jerseyNumber);
+
+                players[i] = {
+                    id: athlete.id,
+                    number: jerseyNumber,
+                    name: athlete.name,
+                    position: athlete.position
+                };
+            }
+
+            gameState.selectedChampionship = championshipId;
+            gameState.selectedCategory = categoryId;
+            gameState.currentServer = 1; // Saque sempre da posição 1
+            gameState.initialServer = 1;
+            gameState.weHaveServe = (initialServeTeam === 'aguia'); // Definir quem tem o saque inicial
+            
+            updatePlayersDisplay();
+            closeTeamSetupModal();
+            
+            // Mostrar resumo da escalação
+            let summary = '✅ Time configurado com sucesso!\n\n📋 ESCALAÇÃO:\n';
+            for (let i = 1; i <= 7; i++) {
+                const player = players[i];
+                const posName = i === 7 ? 'Líbero' : `Posição ${i}`;
+                summary += `${posName}: #${player.number} - ${player.name}\n`;
+            }
+            
+            const serveTeamName = initialServeTeam === 'aguia' ? '🦅 ÁGUIA' : '⚔️ ADVERSÁRIO';
+            summary += `\n🏐 Saque inicial: ${serveTeamName} (sempre posição 1)`;
+            
+            alert(summary);
+        }
+
+        // Atualizar selects
+        function updateChampionshipSelects() {
+            const selects = [
+                'selectedChampionship',
+                'athleteChampionship',
+                'teamSetupChampionship'
+            ];
+
+            selects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                if (select) {
+                    const currentValue = select.value;
+                    select.innerHTML = '<option value="">Selecione um campeonato</option>';
+                    
+                    championships.forEach(championship => {
+                        const option = document.createElement('option');
+                        option.value = championship.id;
+                        option.textContent = championship.name;
+                        if (parseInt(championship.id) === parseInt(currentValue)) option.selected = true;
+                        select.appendChild(option);
+                    });
+                }
+            });
+        }
+
+        function onSelectedChampionshipChange() {
+            const championshipId = document.getElementById('selectedChampionship').value;
+            const categorySelect = document.getElementById('selectedCategory');
+            
+            categorySelect.innerHTML = '<option value="">Selecione uma categoria</option>';
+            
+            if (championshipId) {
+                const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+                if (championship) {
+                    championship.categories.forEach(category => {
+                        const option = document.createElement('option');
+                        option.value = category.id;
+                        option.textContent = category.name;
+                        categorySelect.appendChild(option);
+                    });
+                    
+                    // Preencher local padrão
+                    if (championship.location) {
+                        document.getElementById('gameLocation').value = championship.location;
+                    }
+                }
+            }
+        }
+
+        // Inicializar jogo
+        function startGame() {
+            const championshipId = document.getElementById('selectedChampionship').value;
+            const categoryId = document.getElementById('selectedCategory').value;
+            const opponentName = document.getElementById('opponentName').value.trim();
+            
+            if (!championshipId) {
+                alert('Selecione um campeonato!');
+                return;
+            }
+            
+            if (!categoryId) {
+                alert('Selecione uma categoria!');
+                return;
+            }
+            
+            if (!opponentName) {
+                alert('Digite o nome do adversário!');
+                return;
+            }
+
+            // Verificar se o time foi configurado
+            let teamConfigured = true;
+            for (let i = 1; i <= 7; i++) {
+                if (!players[i].id) {
+                    teamConfigured = false;
+                    break;
+                }
+            }
+
+            if (!teamConfigured) {
+                alert('Configure o time primeiro usando o botão "⚙️ Configurar Time"!');
+                return;
+            }
+
+            const championship = championships.find(champ => parseInt(champ.id) === parseInt(championshipId));
+            if (!championship) {
+                alert('Erro: Campeonato não encontrado!');
+                return;
+            }
+            
+            const category = championship.categories.find(cat => parseInt(cat.id) === parseInt(categoryId));
+            if (!category) {
+                alert('Erro: Categoria não encontrada!');
+                return;
+            }
+            
+            gameState.selectedChampionship = championshipId;
+            gameState.selectedCategory = categoryId;
+            gameState.teamName = `APV - ÁGUIA (${category.name})`;
+            gameState.opponentName = opponentName;
+            gameState.gameLocation = championship.location || '';
+            gameState.maxSubs = championship.maxSubs || 6;
+            gameState.totalSets = championship.totalSets || 3;
+            gameState.gameStarted = true;
+            
+            // Inicializar dados do primeiro set
+            gameState.setsData = [{
+                setNumber: 1,
+                ourScore: 0,
+                opponentScore: 0,
+                substitutions: 0,
+                timeouts: 0,
+                aces: 0,
+                serveErrors: 0,
+                startTime: new Date().toISOString(),
+                endTime: null,
+                won: null
+            }];
+            
+            // O saque inicial já foi definido na configuração do time
+            gameState.currentServer = 1; // Saque sempre da posição 1
+            
+            document.getElementById('ourTeamName').textContent = gameState.teamName;
+            document.getElementById('opponentTeamName').textContent = gameState.opponentName;
+            
+            // Mostrar botão para ocultar controles
+            document.getElementById('toggleControlsButton').style.display = 'block';
+            
+            updatePlayersDisplay();
+            updateServeIndicator();
+            updateDisplay();
+            
+            let gameInfo = '🎮 Jogo iniciado! Boa sorte!';
+            gameInfo += `\n🏆 Campeonato: ${championship.name}`;
+            gameInfo += `\n📋 Categoria: ${category.name}`;
+            if (gameState.gameLocation) {
+                gameInfo += `\n📍 Local: ${gameState.gameLocation}`;
+            }
+            gameInfo += `\n⚔️ ${gameState.teamName} vs ${gameState.opponentName}`;
+            
+            const serveTeamName = gameState.weHaveServe ? '🦅 ÁGUIA' : '⚔️ ADVERSÁRIO';
+            gameInfo += `\n🏐 Saque inicial: ${serveTeamName}`;
+            
+            alert(gameInfo);
+        }
+
+        // Adicionar ponto
+        function addPoint(team) {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            if (team === 'our') {
+                gameState.ourScore++;
+                // Se fizemos ponto e não tínhamos o saque, agora temos
+                if (!gameState.weHaveServe) {
+                    gameState.weHaveServe = true;
+                    rotateClockwise(); // Rotacionar quando recuperamos o saque
+                }
+            } else {
+                gameState.opponentScore++;
+                // Se adversário fez ponto e tínhamos o saque, perdemos
+                if (gameState.weHaveServe) {
+                    gameState.weHaveServe = false;
+                }
+            }
+            
+            updateDisplay();
+            updateServeIndicator();
+            checkSetEnd();
+        }
+
+        // Remover ponto
+        function removePoint(team) {
+            if (!gameState.gameStarted) return;
+            
+            if (team === 'our' && gameState.ourScore > 0) {
+                gameState.ourScore--;
+            } else if (team === 'opponent' && gameState.opponentScore > 0) {
+                gameState.opponentScore--;
+            }
+            
+            updateDisplay();
+        }
+
+        // Verificar fim de set
+        function checkSetEnd() {
+            const ourScore = gameState.ourScore;
+            const opponentScore = gameState.opponentScore;
+            
+            // Determinar se é set decisivo (3º em melhor de 3, ou 5º em melhor de 5)
+            const isDecisiveSet = (gameState.totalSets === 3 && gameState.currentSet === 3) || 
+                                  (gameState.totalSets === 5 && gameState.currentSet === 5);
+            
+            // Condições para fim de set
+            let setEnded = false;
+            let minPoints = isDecisiveSet ? 15 : 25;
+            let tieBreakStart = isDecisiveSet ? 14 : 24;
+            
+            if (ourScore >= minPoints && ourScore - opponentScore >= 2) {
+                gameState.setsWon++;
+                setEnded = true;
+                alert(`🎉 Set ${gameState.currentSet} ganho! Placar: ${ourScore} x ${opponentScore}`);
+            } else if (opponentScore >= minPoints && opponentScore - ourScore >= 2) {
+                gameState.setsLost++;
+                setEnded = true;
+                alert(`😞 Set ${gameState.currentSet} perdido! Placar: ${ourScore} x ${opponentScore}`);
+            }
+            
+            if (setEnded) {
+                // Finalizar dados do set atual
+                const currentSetData = gameState.setsData[gameState.currentSet - 1];
+                if (currentSetData) {
+                    currentSetData.ourScore = ourScore;
+                    currentSetData.opponentScore = opponentScore;
+                    currentSetData.endTime = new Date().toISOString();
+                    currentSetData.won = (ourScore > opponentScore);
+                }
+                
+                // Verificar fim de jogo antes de continuar
+                const setsToWin = Math.ceil(gameState.totalSets / 2);
+                if (gameState.setsWon >= setsToWin || gameState.setsLost >= setsToWin) {
+                    endGame();
+                    return;
+                }
+                
+                // Continuar para próximo set
+                gameState.currentSet++;
+                gameState.ourScore = 0;
+                gameState.opponentScore = 0;
+                gameState.subsUsed = 0;
+                gameState.timeoutsUsed = 0;
+                
+                // Inicializar dados do novo set
+                gameState.setsData.push({
+                    setNumber: gameState.currentSet,
+                    ourScore: 0,
+                    opponentScore: 0,
+                    substitutions: 0,
+                    timeouts: 0,
+                    aces: 0,
+                    serveErrors: 0,
+                    startTime: new Date().toISOString(),
+                    endTime: null,
+                    won: null
+                });
+                
+                // Alternar quem inicia sacando a cada set
+                if (gameState.currentSet % 2 === 1) {
+                    // Sets ímpares (1, 3, 5) - usar configuração inicial
+                    gameState.weHaveServe = (initialServeTeam === 'aguia');
+                    gameState.currentServer = 1; // Sempre posição 1
+                } else {
+                    // Sets pares (2, 4) - alternar
+                    gameState.weHaveServe = (initialServeTeam !== 'aguia');
+                    gameState.currentServer = 1; // Sempre posição 1
+                }
+                
+                updateDisplay();
+                updateServeIndicator();
+                
+                // Abrir configuração do time para o próximo set
+                setTimeout(() => {
+                    showTeamSetupModal();
+                }, 1000);
+            }
+        }
+
+        // Fim de jogo
+        function endGame() {
+            const won = gameState.setsWon > gameState.setsLost;
+            const message = won ? 
+                `🏆 PARABÉNS! Jogo ganho por ${gameState.setsWon} x ${gameState.setsLost}!` :
+                `😞 Jogo perdido por ${gameState.setsWon} x ${gameState.setsLost}. Melhor sorte na próxima!`;
+            
+            alert(message);
+            
+            // Mostrar estatísticas finais automaticamente e manter abertas
+            setTimeout(() => {
+                showFinalStats();
+                alert('📊 As estatísticas finais ficaram abertas para você fazer o print da tela. Feche manualmente quando terminar.');
+            }, 1000);
+        }
+
+        // Mostrar estatísticas finais
+        function showFinalStats() {
+            const content = document.getElementById('finalStatsContent');
+            const championship = championships.find(c => parseInt(c.id) === parseInt(gameState.selectedChampionship));
+            const category = championship ? championship.categories.find(cat => parseInt(cat.id) === parseInt(gameState.selectedCategory)) : null;
+            
+            const won = gameState.setsWon > gameState.setsLost;
+            const resultClass = won ? 'text-green-400' : 'text-red-400';
+            const resultIcon = won ? '🏆' : '😞';
+            
+            content.innerHTML = `
+                <!-- Cabeçalho do Jogo -->
+                <div class="bg-white/10 p-4 rounded-lg text-center">
+                    <h4 class="text-2xl font-bold ${resultClass} mb-2">${resultIcon} ${won ? 'VITÓRIA' : 'DERROTA'}</h4>
+                    <div class="text-white text-lg mb-2">${gameState.teamName} vs ${gameState.opponentName}</div>
+                    <div class="text-white/70 text-sm">
+                        ${championship ? championship.name : ''} ${category ? `- ${category.name}` : ''}
+                    </div>
+                    ${gameState.gameLocation ? `<div class="text-white/70 text-sm">📍 ${gameState.gameLocation}</div>` : ''}
+                    <div class="text-white/70 text-sm">📅 ${new Date().toLocaleDateString('pt-BR')}</div>
+                </div>
+
+                <!-- Placar Final -->
+                <div class="bg-white/10 p-4 rounded-lg">
+                    <h5 class="text-white font-bold text-center mb-3">📊 PLACAR FINAL</h5>
+                    <div class="text-center">
+                        <div class="text-4xl font-bold ${resultClass} mb-2">${gameState.setsWon} x ${gameState.setsLost}</div>
+                        <div class="text-white/70">Sets ganhos x Sets perdidos</div>
+                    </div>
+                </div>
+
+                <!-- Estatísticas Gerais -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="bg-white/10 p-3 rounded-lg text-center">
+                        <div class="text-2xl font-bold text-green-400">${gameState.gameStats.totalAces}</div>
+                        <div class="text-white/70 text-sm">ACEs Total</div>
+                    </div>
+                    <div class="bg-white/10 p-3 rounded-lg text-center">
+                        <div class="text-2xl font-bold text-red-400">${gameState.gameStats.totalServeErrors}</div>
+                        <div class="text-white/70 text-sm">Erros de Saque</div>
+                    </div>
+                    <div class="bg-white/10 p-3 rounded-lg text-center">
+                        <div class="text-2xl font-bold text-yellow-400">${gameState.gameStats.totalSubstitutions}</div>
+                        <div class="text-white/70 text-sm">Substituições</div>
+                    </div>
+                    <div class="bg-white/10 p-3 rounded-lg text-center">
+                        <div class="text-2xl font-bold text-orange-400">${gameState.gameStats.totalTimeouts}</div>
+                        <div class="text-white/70 text-sm">Tempos Técnicos</div>
+                    </div>
+                </div>
+
+                <!-- Detalhes por Set -->
+                <div class="bg-white/10 p-4 rounded-lg">
+                    <h5 class="text-white font-bold text-center mb-3">📊 DETALHES POR SET</h5>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-white text-sm">
+                            <thead>
+                                <tr class="border-b border-white/20">
+                                    <th class="text-left p-2">Set</th>
+                                    <th class="text-center p-2">Placar</th>
+                                    <th class="text-center p-2">Resultado</th>
+                                    <th class="text-center p-2">ACEs</th>
+                                    <th class="text-center p-2">Erros</th>
+                                    <th class="text-center p-2">Subs</th>
+                                    <th class="text-center p-2">T.T.</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${gameState.setsData.map(setData => {
+                                    const resultClass = setData.won === true ? 'text-green-400' : setData.won === false ? 'text-red-400' : 'text-white';
+                                    const resultText = setData.won === true ? '✅ Ganho' : setData.won === false ? '❌ Perdido' : '⏸️ Em andamento';
+                                    return `
+                                        <tr class="border-b border-white/10">
+                                            <td class="p-2 font-bold">Set ${setData.setNumber}</td>
+                                            <td class="p-2 text-center">${setData.ourScore} x ${setData.opponentScore}</td>
+                                            <td class="p-2 text-center ${resultClass}">${resultText}</td>
+                                            <td class="p-2 text-center">${setData.aces}</td>
+                                            <td class="p-2 text-center">${setData.serveErrors}</td>
+                                            <td class="p-2 text-center">${setData.substitutions}</td>
+                                            <td class="p-2 text-center">${setData.timeouts}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Histórico de Substituições -->
+                ${gameState.gameStats.substitutions.length > 0 ? `
+                <div class="bg-white/10 p-4 rounded-lg">
+                    <h5 class="text-white font-bold text-center mb-3">🔄 HISTÓRICO DE SUBSTITUIÇÕES</h5>
+                    <div class="space-y-2 max-h-40 overflow-y-auto">
+                        ${gameState.gameStats.substitutions.map(sub => `
+                            <div class="bg-white/5 p-2 rounded text-sm">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-white/70">Set ${sub.set} - Posição ${sub.position}</span>
+                                    <span class="text-white/70">${sub.ourScore} x ${sub.opponentScore}</span>
+                                </div>
+                                <div class="text-white">
+                                    Saiu: #${sub.playerOut.number} ${sub.playerOut.name} → 
+                                    Entrou: #${sub.playerIn.number} ${sub.playerIn.name}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                ` : ''}
+
+                <!-- Histórico de Tempos Técnicos -->
+                ${gameState.gameStats.timeouts.length > 0 ? `
+                <div class="bg-white/10 p-4 rounded-lg">
+                    <h5 class="text-white font-bold text-center mb-3">⏱️ HISTÓRICO DE TEMPOS TÉCNICOS</h5>
+                    <div class="space-y-2 max-h-32 overflow-y-auto">
+                        ${gameState.gameStats.timeouts.map(timeout => `
+                            <div class="bg-white/5 p-2 rounded text-sm flex justify-between items-center">
+                                <span class="text-white">Set ${timeout.set}</span>
+                                <span class="text-white/70">Placar: ${timeout.ourScore} x ${timeout.opponentScore}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                ` : ''}
+
+                <!-- Dados dos Fundamentos -->
+                <div class="bg-white/10 p-4 rounded-lg">
+                    <h5 class="text-white font-bold text-center mb-3">🏐 ESTATÍSTICAS POR FUNDAMENTO</h5>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Saque -->
+                        <div class="bg-white/5 p-3 rounded-lg">
+                            <h6 class="text-white font-bold mb-2 text-center">🏐 SAQUE</h6>
+                            <div class="space-y-1 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">ACEs:</span>
+                                    <span class="text-green-400 font-bold">${gameState.gameStats.totalAces}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Erros:</span>
+                                    <span class="text-red-400 font-bold">${gameState.gameStats.totalServeErrors}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Eficiência:</span>
+                                    <span class="text-white font-bold">${gameState.gameStats.totalAces + gameState.gameStats.totalServeErrors > 0 ? 
+                                        Math.round((gameState.gameStats.totalAces / (gameState.gameStats.totalAces + gameState.gameStats.totalServeErrors)) * 100) : 0}%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recepção -->
+                        <div class="bg-white/5 p-3 rounded-lg">
+                            <h6 class="text-white font-bold mb-2 text-center">📥 RECEPÇÃO</h6>
+                            <div class="space-y-1 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Perfeitas:</span>
+                                    <span class="text-green-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Positivas:</span>
+                                    <span class="text-blue-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Erros:</span>
+                                    <span class="text-red-400 font-bold">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ataque -->
+                        <div class="bg-white/5 p-3 rounded-lg">
+                            <h6 class="text-white font-bold mb-2 text-center">⚡ ATAQUE</h6>
+                            <div class="space-y-1 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Kills:</span>
+                                    <span class="text-green-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Positivos:</span>
+                                    <span class="text-blue-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Erros:</span>
+                                    <span class="text-red-400 font-bold">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bloqueio -->
+                        <div class="bg-white/5 p-3 rounded-lg">
+                            <h6 class="text-white font-bold mb-2 text-center">🛡️ BLOQUEIO</h6>
+                            <div class="space-y-1 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Kills:</span>
+                                    <span class="text-green-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Toques:</span>
+                                    <span class="text-blue-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Erros:</span>
+                                    <span class="text-red-400 font-bold">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Defesa -->
+                        <div class="bg-white/5 p-3 rounded-lg">
+                            <h6 class="text-white font-bold mb-2 text-center">🏐 DEFESA</h6>
+                            <div class="space-y-1 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Perfeitas:</span>
+                                    <span class="text-green-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Continuou:</span>
+                                    <span class="text-blue-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Não deu:</span>
+                                    <span class="text-red-400 font-bold">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Levantamento -->
+                        <div class="bg-white/5 p-3 rounded-lg">
+                            <h6 class="text-white font-bold mb-2 text-center">🤲 LEVANTAMENTO</h6>
+                            <div class="space-y-1 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Perfeitos:</span>
+                                    <span class="text-green-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Positivos:</span>
+                                    <span class="text-blue-400 font-bold">0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-white/70">Erros:</span>
+                                    <span class="text-red-400 font-bold">0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('finalStatsModal').classList.remove('hidden');
+            document.getElementById('finalStatsModal').classList.add('flex');
+        }
+
+        function closeFinalStatsModal() {
+            document.getElementById('finalStatsModal').classList.add('hidden');
+            document.getElementById('finalStatsModal').classList.remove('flex');
+        }
+
+        function printStats() {
+            window.print();
+        }
+
+        // Rotacionar jogadores
+        function rotateClockwise() {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            // Rotação correta do vôlei em sentido horário:
+            // 1 → 6, 6 → 5, 5 → 4, 4 → 3, 3 → 2, 2 → 1
+            
+            // Salvar todos os jogadores das posições 1-6 (não incluir líbero)
+            const temp1 = players[1];
+            const temp2 = players[2];
+            const temp3 = players[3];
+            const temp4 = players[4];
+            const temp5 = players[5];
+            const temp6 = players[6];
+            
+            // Aplicar rotação horária correta
+            players[6] = temp1;  // 1 vai para 6
+            players[5] = temp6;  // 6 vai para 5
+            players[4] = temp5;  // 5 vai para 4
+            players[3] = temp4;  // 4 vai para 3
+            players[2] = temp3;  // 3 vai para 2
+            players[1] = temp2;  // 2 vai para 1
+            
+            // O líbero (posição 7) não rotaciona
+            
+            // Atualizar servidor para posição 1 (sempre quem está na posição 1 saca)
+            gameState.currentServer = 1;
+            
+            updatePlayersDisplay();
+            updateServeIndicator();
+            
+            // Mostrar feedback visual da rotação
+            alert(`🔄 Rotação realizada!\n\n🏐 Novo sacador: #${players[1].number} - ${players[1].name}\n(Posição 1)`);
+        }
+
+        // Selecionar posição para scout
+        function selectPosition(position) {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            // Destacar posição selecionada (amarelo)
+            clearScoutSelection();
+            document.getElementById(`pos${position}-circle`).classList.add('scout-selected');
+            
+            // Abrir modal de scout
+            gameState.selectedScoutPosition = position;
+            showScoutModal(position);
+        }
+
+        function clearScoutSelection() {
+            for (let pos = 1; pos <= 7; pos++) {
+                document.getElementById(`pos${pos}-circle`).classList.remove('scout-selected');
+            }
+        }
+
+        function showScoutModal(position) {
+            const player = players[position];
+            document.getElementById('scoutPlayerInfo').textContent = `Atleta: #${player.number} - ${player.name}`;
+            document.getElementById('scoutPositionInfo').textContent = `Posição: ${position} (${player.position})`;
+            
+            document.getElementById('scoutModal').classList.remove('hidden');
+            document.getElementById('scoutModal').classList.add('flex');
+        }
+
+        function closeScoutModal() {
+            document.getElementById('scoutModal').classList.add('hidden');
+            document.getElementById('scoutModal').classList.remove('flex');
+            clearScoutSelection();
+            gameState.selectedScoutPosition = null;
+        }
+
+        // Adicionar ação de scout
+        function addScoutAction(action, type) {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+
+            const position = gameState.selectedScoutPosition;
+            if (!position) {
+                alert('Erro: Nenhuma posição selecionada!');
+                return;
+            }
+
+            const player = players[position];
+            const gameKey = `${gameState.selectedCategory}_${gameState.selectedChampionship}_${Date.now().toString().slice(0, -6)}`;
+            
+            // Inicializar dados do scout se não existir
+            if (!scoutData[gameKey]) {
+                scoutData[gameKey] = {
+                    category: gameState.selectedCategory,
+                    championship: gameState.selectedChampionship,
+                    date: new Date().toISOString().split('T')[0],
+                    players: {}
+                };
+            }
+
+            // Inicializar dados do jogador se não existir
+            if (!scoutData[gameKey].players[player.id]) {
+                scoutData[gameKey].players[player.id] = {
+                    name: player.name,
+                    number: player.number,
+                    position: player.position,
+                    actions: {
+                        saque: { ace: 0, positivo: 0, neutro: 0, erro: 0 },
+                        recepcao: { perfeita: 0, positiva: 0, neutra: 0, erro: 0 },
+                        ataque: { kill: 0, positivo: 0, neutro: 0, erro: 0 },
+                        bloqueio: { kill: 0, toque: 0, erro: 0 },
+                        defesa: { perfeita: 0, continuou: 0, erro: 0 }
+                    }
+                };
+            }
+
+            // Registrar ação
+            scoutData[gameKey].players[player.id].actions[action][type]++;
+            
+            // Salvar no localStorage
+            localStorage.setItem('apv_scout_data', JSON.stringify(scoutData));
+
+            // Atualizar contadores globais e pontos automaticamente
+            if (action === 'saque' && type === 'erro') {
+                gameState.serveErrors++;
+                addPoint('opponent'); // Adversário ganha ponto automaticamente
+            } else if (action === 'saque' && type === 'ace') {
+                gameState.aces++;
+                addPoint('our'); // Nosso time ganha ponto automaticamente
+            }
+
+            updateDisplay();
+            closeScoutModal();
+        }
+
+        // Obter texto da ação de scout
+        function getScoutActionText(action, type) {
+            const actionNames = {
+                'saque': '🏐 Saque',
+                'recepcao': '📥 Recepção',
+                'ataque': '⚡ Ataque',
+                'bloqueio': '🛡️ Bloqueio',
+                'defesa': '🏐 Defesa'
+            };
+
+            const typeNames = {
+                'ace': 'ACE (4)',
+                'kill': 'KILL',
+                'perfeita': 'PERFEITA',
+                'positivo': '+ (3)',
+                'positiva': '+ (3)',
+                'neutro': '= (2)',
+                'neutra': '= (2)',
+                'toque': 'TOQUE (2)',
+                'continuou': 'CONTINUOU (2)',
+                'erro': 'ERRO (1)'
+            };
+
+            return `${actionNames[action]} ${typeNames[type] || type}`;
+        }
+
+
+
+        // Usar tempo técnico
+        function useTimeout() {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            if (gameState.timeoutsUsed >= gameState.maxTimeouts) {
+                alert(`Limite de ${gameState.maxTimeouts} tempos técnicos atingido!`);
+                return;
+            }
+            
+            gameState.timeoutsUsed++;
+            gameState.timeoutSeconds = 30;
+            
+            // Registrar tempo técnico nos dados do set atual
+            const currentSetData = gameState.setsData[gameState.currentSet - 1];
+            if (currentSetData) {
+                currentSetData.timeouts++;
+            }
+            
+            // Registrar no histórico geral
+            gameState.gameStats.totalTimeouts++;
+            gameState.gameStats.timeouts.push({
+                set: gameState.currentSet,
+                time: new Date().toISOString(),
+                ourScore: gameState.ourScore,
+                opponentScore: gameState.opponentScore
+            });
+            
+            document.getElementById('timeoutTimer').style.display = 'block';
+            startTimeoutTimer();
+            updateDisplay();
+        }
+
+        // Cronômetro do tempo técnico
+        function startTimeoutTimer() {
+            gameState.timeoutTimer = setInterval(() => {
+                gameState.timeoutSeconds--;
+                
+                const minutes = Math.floor(gameState.timeoutSeconds / 60);
+                const seconds = gameState.timeoutSeconds % 60;
+                document.getElementById('timerDisplay').textContent = 
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                
+                if (gameState.timeoutSeconds <= 0) {
+                    endTimeout();
+                }
+            }, 1000);
+        }
+
+        // Encerrar tempo técnico
+        function endTimeout() {
+            if (gameState.timeoutTimer) {
+                clearInterval(gameState.timeoutTimer);
+                gameState.timeoutTimer = null;
+            }
+            
+            document.getElementById('timeoutTimer').style.display = 'none';
+            alert('⏱️ Tempo técnico encerrado!');
+        }
+
+        // Mostrar modal de substituição
+        function showSubstitutionModal() {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            if (gameState.subsUsed >= gameState.maxSubs) {
+                alert(`Limite de ${gameState.maxSubs} substituições atingido!`);
+                return;
+            }
+            
+            document.getElementById('substitutionModal').classList.remove('hidden');
+            document.getElementById('substitutionModal').classList.add('flex');
+        }
+
+        // Fechar modal de substituição
+        function closeSubstitutionModal() {
+            document.getElementById('substitutionModal').classList.add('hidden');
+            document.getElementById('substitutionModal').classList.remove('flex');
+            document.getElementById('playerOut').value = '';
+            document.getElementById('playerInNumber').value = '';
+        }
+
+        // Mostrar modal de substituição
+        function showSubstitutionModal() {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            if (gameState.subsUsed >= gameState.maxSubs) {
+                alert(`Limite de ${gameState.maxSubs} substituições atingido!`);
+                return;
+            }
+
+            // Carregar atletas disponíveis para substituição
+            loadAvailableAthletesForSubstitution();
+            
+            document.getElementById('substitutionModal').classList.remove('hidden');
+            document.getElementById('substitutionModal').classList.add('flex');
+        }
+
+        function loadAvailableAthletesForSubstitution() {
+            const select = document.getElementById('playerInSelect');
+            select.innerHTML = '<option value="">Selecione uma atleta</option>';
+
+            if (!gameState.selectedChampionship || !gameState.selectedCategory) return;
+
+            const categoryAthletes = athletes.filter(athlete => 
+                parseInt(athlete.championshipId) === parseInt(gameState.selectedChampionship) && 
+                parseInt(athlete.categoryId) === parseInt(gameState.selectedCategory)
+            );
+            
+            categoryAthletes.forEach(athlete => {
+                // Verificar se a atleta não está em quadra
+                const inCourt = Object.values(players).some(player => parseInt(player.id) === parseInt(athlete.id));
+                if (!inCourt) {
+                    const option = document.createElement('option');
+                    option.value = athlete.id;
+                    option.textContent = `${athlete.name} (${athlete.position})`;
+                    select.appendChild(option);
+                }
+            });
+        }
+
+        // Confirmar substituição
+        function confirmSubstitution() {
+            const positionOut = document.getElementById('playerOut').value;
+            const athleteInId = document.getElementById('playerInSelect').value;
+            
+            if (!positionOut || !athleteInId) {
+                alert('Selecione a posição que sai e a atleta que entra!');
+                return;
+            }
+            
+            const oldPlayer = players[positionOut];
+            const newAthlete = athletes.find(athlete => parseInt(athlete.id) === parseInt(athleteInId));
+            
+            // Solicitar número da camisa para o jogo
+            const gameNumber = prompt(`Digite o número da camisa para ${newAthlete.name} neste jogo:`);
+            
+            if (!gameNumber || gameNumber < 1 || gameNumber > 99) {
+                alert('Digite um número válido entre 1 e 99!');
+                return;
+            }
+
+            players[positionOut] = {
+                id: newAthlete.id,
+                number: parseInt(gameNumber),
+                name: newAthlete.name,
+                position: newAthlete.position
+            };
+            
+            gameState.subsUsed++;
+            
+            // Registrar substituição nos dados do set atual
+            const currentSetData = gameState.setsData[gameState.currentSet - 1];
+            if (currentSetData) {
+                currentSetData.substitutions++;
+            }
+            
+            // Registrar no histórico geral
+            gameState.gameStats.totalSubstitutions++;
+            gameState.gameStats.substitutions.push({
+                set: gameState.currentSet,
+                time: new Date().toISOString(),
+                position: positionOut,
+                playerOut: {
+                    number: oldPlayer.number,
+                    name: oldPlayer.name
+                },
+                playerIn: {
+                    number: parseInt(gameNumber),
+                    name: newAthlete.name
+                },
+                ourScore: gameState.ourScore,
+                opponentScore: gameState.opponentScore
+            });
+            
+            updatePlayersDisplay();
+            updateDisplay();
+            closeSubstitutionModal();
+            
+            alert(`🔄 Substituição realizada!\nSaiu: #${oldPlayer.number} - ${oldPlayer.name}\nEntrou: #${gameNumber} - ${newAthlete.name}`);
+        }
+
+        // Registrar erro de saque
+        function registerServeError() {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            gameState.serveErrors++;
+            
+            // Registrar no set atual
+            const currentSetData = gameState.setsData[gameState.currentSet - 1];
+            if (currentSetData) {
+                currentSetData.serveErrors++;
+            }
+            
+            // Registrar no histórico geral
+            gameState.gameStats.totalServeErrors++;
+            
+            // Adversário ganha ponto automaticamente
+            addPoint('opponent');
+        }
+
+        // Registrar ACE
+        function registerAce() {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            gameState.aces++;
+            
+            // Registrar no set atual
+            const currentSetData = gameState.setsData[gameState.currentSet - 1];
+            if (currentSetData) {
+                currentSetData.aces++;
+            }
+            
+            // Registrar no histórico geral
+            gameState.gameStats.totalAces++;
+            
+            // Nosso time ganha ponto automaticamente
+            addPoint('our');
+        }
+
+        // Modo de seleção de sacador
+        function selectServerMode() {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            alert('🏐 Clique na posição do jogador que deve sacar!');
+            // Implementar lógica de seleção visual
+        }
+
+        // Encerrar set manualmente
+        function endSet() {
+            if (!gameState.gameStarted) {
+                alert('Inicie o jogo primeiro!');
+                return;
+            }
+            
+            if (confirm('Deseja realmente encerrar este set?')) {
+                const ourScore = gameState.ourScore;
+                const opponentScore = gameState.opponentScore;
+                
+                if (ourScore > opponentScore) {
+                    gameState.setsWon++;
+                    alert(`Set ${gameState.currentSet} encerrado - Vitória: ${ourScore} x ${opponentScore}`);
+                } else if (opponentScore > ourScore) {
+                    gameState.setsLost++;
+                    alert(`Set ${gameState.currentSet} encerrado - Derrota: ${ourScore} x ${opponentScore}`);
+                } else {
+                    alert(`Set ${gameState.currentSet} encerrado - Empate: ${ourScore} x ${opponentScore}`);
+                }
+                
+                gameState.currentSet++;
+                gameState.ourScore = 0;
+                gameState.opponentScore = 0;
+                gameState.subsUsed = 0;
+                gameState.timeoutsUsed = 0;
+                
+                updateDisplay();
+            }
+        }
+
+        // Reiniciar jogo
+        function resetGame() {
+            if (confirm('Deseja realmente reiniciar o jogo? Todos os dados serão perdidos!')) {
+                gameState = {
+                    ourScore: 0,
+                    opponentScore: 0,
+                    subsUsed: 0,
+                    timeoutsUsed: 0,
+                    maxTimeouts: 2,
+                    currentServer: 1,
+                    teamName: 'APV - ÁGUIA',
+                    opponentName: 'Adversário',
+                    selectedCategory: '',
+                    selectedChampionship: '',
+                    gameLocation: '',
+                    weHaveServe: true,
+                    maxSubs: 6,
+                    totalSets: 3,
+                    currentSet: 1,
+                    serveErrors: 0,
+                    aces: 0,
+                    setsWon: 0,
+                    setsLost: 0,
+                    timeoutTimer: null,
+                    timeoutSeconds: 30,
+                    gameStarted: false,
+                    selectedScoutPosition: null,
+                    controlsVisible: true,
+                    setsData: [],
+                    gameStats: {
+                        totalSubstitutions: 0,
+                        totalTimeouts: 0,
+                        totalAces: 0,
+                        totalServeErrors: 0,
+                        substitutions: [],
+                        timeouts: []
+                    }
+                };
+                
+                // Resetar jogadores
+                players = {
+                    1: { number: 1, name: 'Jogador 1' },
+                    2: { number: 2, name: 'Jogador 2' },
+                    3: { number: 3, name: 'Jogador 3' },
+                    4: { number: 4, name: 'Jogador 4' },
+                    5: { number: 5, name: 'Jogador 5' },
+                    6: { number: 6, name: 'Jogador 6' },
+                    7: { number: 7, name: 'Líbero 7' }
+                };
+                
+                if (gameState.timeoutTimer) {
+                    clearInterval(gameState.timeoutTimer);
+                }
+                
+                document.getElementById('timeoutTimer').style.display = 'none';
+                
+                updateDisplay();
+                updatePlayersDisplay();
+                updateServeIndicator();
+                
+                alert('🔄 Jogo reiniciado!');
+            }
+        }
+
+        // Atualizar display
+        function updateDisplay() {
+            document.getElementById('ourScore').textContent = gameState.ourScore;
+            document.getElementById('opponentScore').textContent = gameState.opponentScore;
+            document.getElementById('setsWon').textContent = gameState.setsWon;
+            document.getElementById('setsLost').textContent = gameState.setsLost;
+            document.getElementById('subsUsed').textContent = gameState.subsUsed;
+            document.getElementById('timeoutsUsed').textContent = gameState.timeoutsUsed;
+            document.getElementById('maxTimeouts').textContent = gameState.maxTimeouts;
+            document.getElementById('serveErrors').textContent = gameState.serveErrors;
+            document.getElementById('aces').textContent = gameState.aces;
+            document.getElementById('currentSetDisplay').textContent = `Set ${gameState.currentSet}`;
+        }
+
+        // Atualizar display dos jogadores
+        function updatePlayersDisplay() {
+            for (let pos = 1; pos <= 7; pos++) {
+                const player = players[pos];
+                document.getElementById(`pos${pos}-number`).textContent = player.number;
+            }
+        }
+
+        // Atualizar indicador de saque
+        function updateServeIndicator() {
+            // Limpar todos os indicadores
+            for (let pos = 1; pos <= 7; pos++) {
+                document.getElementById(`pos${pos}-serve-icon`).style.display = 'none';
+                document.getElementById(`pos${pos}-circle`).classList.remove('active-server');
+            }
+            
+            // Atualizar ícones no placar
+            document.getElementById('ourServeIcon').style.display = 'none';
+            document.getElementById('opponentServeIcon').style.display = 'none';
+            
+            // Mostrar indicador na posição atual se temos o saque
+            if (gameState.weHaveServe) {
+                document.getElementById(`pos${gameState.currentServer}-serve-icon`).style.display = 'block';
+                document.getElementById(`pos${gameState.currentServer}-circle`).classList.add('active-server');
+                document.getElementById('serveStatus').textContent = gameState.teamName;
+                document.getElementById('ourServeIcon').style.display = 'block';
+            } else {
+                document.getElementById('serveStatus').textContent = 'Adversário';
+                document.getElementById('opponentServeIcon').style.display = 'block';
+            }
+        }
+
+        // ===== FUNÇÕES DE CADASTRO EM LOTE =====
+        
+        let bulkChampionshipId = null;
+        let bulkCategories = [];
+        let bulkAthletes = [];
+
+        function showBulkRegistrationModal(championshipId) {
+            bulkChampionshipId = championshipId;
+            bulkCategories = [];
+            bulkAthletes = [];
+            
+            const championship = championships.find(c => parseInt(c.id) === parseInt(championshipId));
+            document.getElementById('bulkChampionshipName').textContent = championship.name;
+            
+            // Resetar etapas
+            document.getElementById('bulkStep1').style.display = 'block';
+            document.getElementById('bulkStep2').style.display = 'none';
+            
+            // Limpar campos
+            document.getElementById('bulkCategoryName').value = '';
+            document.getElementById('bulkAthleteName').value = '';
+            document.getElementById('bulkAthleteNames').value = '';
+            
+            // Fechar modal de campeonatos e abrir modal de cadastro em lote
+            closeChampionshipsModal();
+            document.getElementById('bulkRegistrationModal').classList.remove('hidden');
+            document.getElementById('bulkRegistrationModal').classList.add('flex');
+            
+            loadBulkCategoriesList();
+        }
+
+        function closeBulkRegistrationModal() {
+            document.getElementById('bulkRegistrationModal').classList.add('hidden');
+            document.getElementById('bulkRegistrationModal').classList.remove('flex');
+            bulkChampionshipId = null;
+            bulkCategories = [];
+            bulkAthletes = [];
+        }
+
+        function addCategoryToBulk() {
+            const categoryName = document.getElementById('bulkCategoryName').value.trim();
+            
+            if (!categoryName) {
+                alert('Digite o nome da categoria!');
+                return;
+            }
+            
+            // Verificar se categoria já existe
+            const exists = bulkCategories.some(cat => 
+                cat.name.toLowerCase() === categoryName.toLowerCase()
+            );
+            
+            if (exists) {
+                alert('Esta categoria já foi adicionada!');
+                return;
+            }
+            
+            const category = {
+                id: Date.now() + Math.random(), // ID temporário único
+                name: categoryName
+            };
+            
+            bulkCategories.push(category);
+            document.getElementById('bulkCategoryName').value = '';
+            loadBulkCategoriesList();
+        }
+
+        function addQuickCategory(categoryName) {
+            // Verificar se categoria já existe
+            const exists = bulkCategories.some(cat => 
+                cat.name.toLowerCase() === categoryName.toLowerCase()
+            );
+            
+            if (exists) {
+                alert('Esta categoria já foi adicionada!');
+                return;
+            }
+            
+            const category = {
+                id: Date.now() + Math.random(),
+                name: categoryName
+            };
+            
+            bulkCategories.push(category);
+            loadBulkCategoriesList();
+        }
+
+        function loadBulkCategoriesList() {
+            const list = document.getElementById('bulkCategoriesList');
+            list.innerHTML = '';
+            
+            if (bulkCategories.length === 0) {
+                list.innerHTML = '<div class="text-white/70 text-center">Nenhuma categoria adicionada</div>';
+                return;
+            }
+            
+            bulkCategories.forEach((category, index) => {
+                const item = document.createElement('div');
+                item.className = 'bg-white/10 p-2 rounded-lg flex justify-between items-center';
+                item.innerHTML = `
+                    <div class="text-white font-bold">${category.name}</div>
+                    <button onclick="removeBulkCategory(${index})" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">
+                        Remover
+                    </button>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function removeBulkCategory(index) {
+            bulkCategories.splice(index, 1);
+            loadBulkCategoriesList();
+        }
+
+        function proceedToAthletes() {
+            if (bulkCategories.length === 0) {
+                alert('Adicione pelo menos uma categoria antes de prosseguir!');
+                return;
+            }
+            
+            document.getElementById('bulkStep1').style.display = 'none';
+            document.getElementById('bulkStep2').style.display = 'block';
+            
+            // Carregar categorias no select
+            const select = document.getElementById('bulkAthleteCategory');
+            select.innerHTML = '<option value="">Selecione uma categoria</option>';
+            
+            bulkCategories.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category.id;
+                option.textContent = category.name;
+                select.appendChild(option);
+            });
+        }
+
+        function addAthleteToBulk() {
+            const athleteName = document.getElementById('bulkAthleteName').value.trim();
+            const categoryId = document.getElementById('bulkAthleteCategory').value;
+            const position = document.getElementById('bulkAthletePosition').value;
+            
+            if (!athleteName) {
+                alert('Digite o nome da atleta!');
+                return;
+            }
+            
+            if (!categoryId) {
+                alert('Selecione uma categoria!');
+                return;
+            }
+            
+            const category = bulkCategories.find(cat => cat.id == categoryId);
+            
+            const athlete = {
+                id: Date.now() + Math.random(),
+                name: athleteName,
+                categoryId: categoryId,
+                categoryName: category.name,
+                position: position || 'Não especificada'
+            };
+            
+            bulkAthletes.push(athlete);
+            document.getElementById('bulkAthleteName').value = '';
+            loadBulkAthletesList();
+        }
+
+        function addMultipleAthletes() {
+            const athleteNames = document.getElementById('bulkAthleteNames').value.trim();
+            const categoryId = document.getElementById('bulkAthleteCategory').value;
+            const position = document.getElementById('bulkAthletePosition').value;
+            
+            if (!athleteNames) {
+                alert('Digite os nomes das atletas!');
+                return;
+            }
+            
+            if (!categoryId) {
+                alert('Selecione uma categoria!');
+                return;
+            }
+            
+            const category = bulkCategories.find(cat => cat.id == categoryId);
+            const names = athleteNames.split('\n').filter(name => name.trim() !== '');
+            
+            let addedCount = 0;
+            names.forEach(name => {
+                const trimmedName = name.trim();
+                if (trimmedName) {
+                    const athlete = {
+                        id: Date.now() + Math.random() + addedCount,
+                        name: trimmedName,
+                        categoryId: categoryId,
+                        categoryName: category.name,
+                        position: position || 'Não especificada'
+                    };
+                    
+                    bulkAthletes.push(athlete);
+                    addedCount++;
+                }
+            });
+            
+            document.getElementById('bulkAthleteNames').value = '';
+            loadBulkAthletesList();
+            alert(`✅ ${addedCount} atletas adicionadas com sucesso!`);
+        }
+
+        function loadBulkAthletesList() {
+            const list = document.getElementById('bulkAthletesList');
+            list.innerHTML = '';
+            
+            if (bulkAthletes.length === 0) {
+                list.innerHTML = '<div class="text-white/70 text-center">Nenhuma atleta cadastrada</div>';
+                return;
+            }
+            
+            // Agrupar por categoria
+            const athletesByCategory = {};
+            bulkAthletes.forEach(athlete => {
+                if (!athletesByCategory[athlete.categoryName]) {
+                    athletesByCategory[athlete.categoryName] = [];
+                }
+                athletesByCategory[athlete.categoryName].push(athlete);
+            });
+            
+            Object.keys(athletesByCategory).forEach(categoryName => {
+                const categoryDiv = document.createElement('div');
+                categoryDiv.className = 'mb-3';
+                categoryDiv.innerHTML = `
+                    <h5 class="text-white font-bold mb-2">📋 ${categoryName} (${athletesByCategory[categoryName].length} atletas)</h5>
+                `;
+                
+                athletesByCategory[categoryName].forEach((athlete, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'bg-white/10 p-2 rounded-lg mb-1 ml-4 flex justify-between items-center';
+                    item.innerHTML = `
+                        <div class="text-white">
+                            <span class="font-bold">${athlete.name}</span>
+                            ${athlete.position !== 'Não especificada' ? ` • <span class="text-white/70">${athlete.position}</span>` : ''}
+                        </div>
+                        <button onclick="removeBulkAthlete('${athlete.id}')" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">
+                            Remover
+                        </button>
+                    `;
+                    categoryDiv.appendChild(item);
+                });
+                
+                list.appendChild(categoryDiv);
+            });
+        }
+
+        function removeBulkAthlete(athleteId) {
+            bulkAthletes = bulkAthletes.filter(athlete => athlete.id != athleteId);
+            loadBulkAthletesList();
+        }
+
+        function finishBulkRegistration() {
+            if (bulkCategories.length === 0) {
+                alert('Adicione pelo menos uma categoria!');
+                return;
+            }
+            
+            const championship = championships.find(c => parseInt(c.id) === parseInt(bulkChampionshipId));
+            if (!championship) {
+                alert('Erro: Campeonato não encontrado!');
+                return;
+            }
+            
+            try {
+                // Salvar categorias no campeonato
+                bulkCategories.forEach(bulkCategory => {
+                    const categoryId = Date.now() + Math.random();
+                    championship.categories.push({
+                        id: categoryId,
+                        name: bulkCategory.name
+                    });
+                    
+                    // Atualizar IDs das atletas para usar o ID real da categoria
+                    bulkAthletes.forEach(athlete => {
+                        if (athlete.categoryId == bulkCategory.id) {
+                            athlete.categoryId = categoryId;
+                        }
+                    });
+                });
+                
+                // Salvar atletas
+                bulkAthletes.forEach(bulkAthlete => {
+                    const athlete = {
+                        id: Date.now() + Math.random(),
+                        name: bulkAthlete.name,
+                        championshipId: parseInt(bulkChampionshipId),
+                        championshipName: championship.name,
+                        categoryId: parseInt(bulkAthlete.categoryId),
+                        categoryName: bulkAthlete.categoryName,
+                        position: bulkAthlete.position
+                    };
+                    
+                    athletes.push(athlete);
+                });
+                
+                // Salvar no localStorage
+                localStorage.setItem('apv_championships', JSON.stringify(championships));
+                localStorage.setItem('apv_athletes', JSON.stringify(athletes));
+                
+                // Atualizar listas
+                loadChampionshipsList();
+                updateChampionshipSelects();
+                
+                closeBulkRegistrationModal();
+                
+                let summary = `✅ Cadastro concluído com sucesso!\n\n`;
+                summary += `🏆 Campeonato: ${championship.name}\n`;
+                summary += `📋 ${bulkCategories.length} categorias criadas\n`;
+                summary += `👥 ${bulkAthletes.length} atletas cadastradas\n\n`;
+                summary += `🎯 Agora você pode:\n`;
+                summary += `• Configurar times para jogos\n`;
+                summary += `• Adicionar mais atletas quando necessário\n`;
+                summary += `• Iniciar jogos neste campeonato`;
+                
+                alert(summary);
+                
+            } catch (error) {
+                console.error('Erro no cadastro em lote:', error);
+                alert('❌ Erro ao salvar dados. Tente novamente.');
+            }
+        }
+
+        // Editar nome do adversário
+        function editOpponentName() {
+            const currentName = gameState.opponentName;
+            const newName = prompt('Digite o novo nome do adversário:', currentName);
+            
+            if (newName && newName.trim() !== '') {
+                gameState.opponentName = newName.trim();
+                document.getElementById('opponentTeamName').textContent = gameState.opponentName;
+                alert(`✅ Nome do adversário alterado para: ${gameState.opponentName}`);
+            }
+        }
+
+        // Função para mostrar/ocultar controles
+        function toggleGameControls() {
+            const header = document.getElementById('gameHeader');
+            const toggleButton = document.getElementById('toggleControlsText');
+            
+            if (gameState.controlsVisible) {
+                // Ocultar controles
+                header.style.display = 'none';
+                toggleButton.textContent = '🔼 Mostrar Controles';
+                gameState.controlsVisible = false;
+            } else {
+                // Mostrar controles
+                header.style.display = 'block';
+                toggleButton.textContent = '🔽 Ocultar Controles';
+                gameState.controlsVisible = true;
+            }
+        }
+
+        // Inicializar ao carregar a página
+        window.addEventListener('load', function() {
+            updateDisplay();
+            updatePlayersDisplay();
+            updateServeIndicator();
+            updateChampionshipSelects();
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97b710530103cb51',t:'MTc1NzI1NzEwMS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
